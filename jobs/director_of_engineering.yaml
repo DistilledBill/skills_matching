@@ -62,7 +62,7 @@ skills:
       - "Fintech, payments, or other regulated financial systems"
   - id: system_design
     weight: 0.1
-    question: What is the candidates depth of understanding of systems design as described in `resume'
+    question: What is the candidate's depth of understanding of systems design as described in `resume`?
     levels:
       - no evidence
       - has done some work in this area
