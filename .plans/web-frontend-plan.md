@@ -121,6 +121,7 @@ A shared component, used on the Screen page, in the Results side panel and on ea
 4.3. **Must-have names on the Jobs and Results pages:** a subtitle above each must-have's requirement, and one Results column per must-have. See [Phase 4.3](#phase-43-must-have-names-on-the-jobs-and-results-pages) below. **Done**, including reasons that use the same names.
 4.4. **Candidate panel docked beside the results, with a splitter:** see [Phase 4.4](#phase-44-candidate-panel-docked-beside-the-results) below. **Done**.
 4.5. **Screening workflow diagram (docs):** an animated page of the screening classes, with Jev as the only source of judgments, fitting one screen on laptops and desktops. See [Phase 4.5](#phase-45-screening-workflow-diagram-docs) below. **Done**.
+4.6. **Cache workflow diagram (docs):** an animated page on how Jev's answers are keyed, stored in `.cache/`, and rehydrated into results, with a note on orphaned entries. See [Phase 4.6](#phase-46-cache-workflow-diagram-docs) below.
 
 ## Phase 1.1: clearer scores and weights
 
@@ -644,6 +645,20 @@ A visual explanation of how the Java classes screen resumes against a job spec, 
   - A **Zoom** button switches to the full-width scrolling view for small laptop screens, and back with **Fit to screen**.
 - **Phones and small windows:** the current scrolling layout. **Print:** unchanged.
 - **Checks:** screenshots at 1920×1080, 1440×900 and 1280×720 with no vertical page scroll and no text overflowing its box; Zoom; phone width in dark mode; print.
+
+## Phase 4.6: cache workflow diagram (docs)
+
+### Why
+
+Caching is why re-running a screening, or re-ranking with new weights, costs nothing, and why some edits cost a full re-screen. A companion to the screening workflow page that explains exactly how it works.
+
+### The page
+
+- `docs/cache-workflow.html`, built like `docs/screening-workflow.html`: same look, controls, Jev highlight, class details, one-screen layout with Zoom, phone layout, dark mode, reduced motion and print.
+- **Steps:** the key (`AnswerCache.key`: SHA-256 of the canonical, key-sorted request JSON); where it lives (`.cache/<jobId>/<sha256>.json`, holding Jev's raw answer verbatim); lookup in `TypeSafeClient.evaluate`; a miss (call Jev, `AnswerCache.put` via a temp file and a move, then parse); rehydration on a hit (the saved text parsed into `SystemOneResponse` and `Answer`s, then `ScreeningPolicy` with the current weights and thresholds); what changes the key and what doesn't; checks that never call Jev (`X-Answer-Cached`, `cache-status`, count and clear); housekeeping (`CacheMigration`, the test cache in `target/test-cache`).
+- **Scenarios:** first screening (miss, write), re-run (hit), change weights (same keys, new ranking, free), change the summary (new keys, miss, old files orphaned), clear cache.
+- **Side note, orphaned entries:** nothing deletes orphans automatically (no expiry, size limit or pruning). Clear cache deletes all of a job's answers, valid ones included; `CacheMigration` only handles the old flat layout; a removed job's folder stays. Acceptable for this proof of concept (small files, never read by mistake), but it needs a more surgical solution if this becomes an enterprise service: for example pruning to the answers that match the current specs and resumes, retention limits, and cache metrics.
+- **Process:** built by a background agent from the source; fact-checked by a second, independent agent; screenshots at 1920×1080, 1440×900, 1280×720, 390px dark, and print. Linked from the README and `CLAUDE.md`.
 
 ## Verification
 
