@@ -1,0 +1,72 @@
+# Job spec for the screener. Everything the model judges comes from here;
+# weights and thresholds are applied in code, so editing them re-ranks from
+# cached answers without new API calls.
+
+title: Senior Vice President of Consumer and Commercial Digital Banking Platform
+target_level: Senior Vice President of Engineering
+summary: |-
+  This role leads engineering for the digital banking platform that powers both retail and commercial banking experiences. The platform is sold to bank clients, who in turn offer it to their own end users, consumers and commercial businesses alike. The SVP owns the technical strategy, architecture, and delivery of the platform across these two lines of business, reporting into the CPTO. This is a senior executive engineering role requiring deep experience scaling complex, regulated financial software and leading large, multi-team engineering organizations.
+
+  Core Responsibilities
+  • Platform Ownership: Own the technical direction, architecture, and roadmap execution for the digital banking platform serving both retail and commercial banking clients.
+  • Organizational Leadership: Build, lead, and develop a multi-layered engineering organization, including directors, managers, and senior engineers, across the retail and commercial banking platform teams.
+  • Cross-Functional Partnership: Partner with product, design, and the CPTO to align engineering execution with business priorities and client needs across both banking segments.
+  • Reliability and Compliance: Ensure the platform meets the security, availability, and regulatory standards required for banking clients and their consumer and commercial end users.
+  • Scaling the Platform: Drive technical decisions that allow the platform to scale reliably as bank clients grow their consumer and commercial usage.
+  • Executive Stakeholder Management: Represent engineering to executive leadership and, where needed, to bank clients on platform direction, incidents, and major initiatives.
+
+# Each must-have becomes one Noul: "does the resume show evidence of this?"
+must_haves:
+  - id: systems_architecture
+    requirement: "Has served as the senior-most engineering leader (e.g. VP, SVP, or Head of Engineering) accountable for the architecture of a large-scale production software platform, not only a contributor to architecture decisions"
+  - id: business_acumen
+    requirement: "Has held an engineering leadership role with direct accountability for business outcomes such as revenue, P&L, or client retention, not only technical delivery metrics"
+
+# Each skill becomes one Score. Levels run from least to most and must
+# each describe a concrete situation on their own.
+skills:
+  - id: technical_leadership
+    weight: 0.3
+    question: "How deep is the candidate's experience leading large, multi-layered engineering organizations (including directors and managers), based on `resume`?"
+    levels:
+      - No evidence in the resume of managing other managers or leading a multi-layered engineering organization
+      - "Directly managed a team of individual contributor engineers, such as a single engineering team or squad, without managers reporting in"
+      - "Managed a group of managers or tech leads who in turn led their own teams, such as running engineering for one product area or business line"
+      - "Led an engineering organization spanning multiple directors or senior managers across several teams or business lines, such as a VP or SVP of Engineering overseeing a multi-product or multi-platform organization"
+  - id: platform_architecture_depth
+    weight: 0.2
+    question: "How deep is the candidate's experience architecting large-scale, regulated software platforms, based on `resume`?"
+    levels:
+      - No evidence in the resume of involvement in architecting a large-scale production software platform
+      - "Contributed to architecture decisions for a production system as a senior engineer or architect, but was not the final decision-maker"
+      - "Owned the architecture for a single product or platform, making final technical decisions for its design and evolution"
+      - "Owned the architecture across multiple interconnected platforms or business lines at large scale, setting technical direction that balanced regulatory, reliability, and scaling demands"
+  - id: product_partnership
+    weight: 0.2
+    question: "How deep is the candidate's experience partnering with product and design leadership to align engineering execution with business priorities, based on `resume`?"
+    levels:
+      - No evidence in the resume of working with product or design counterparts on roadmap or execution decisions
+      - "Worked with a product manager or product team to deliver features within an existing roadmap, primarily executing on defined requirements"
+      - "Partnered with product and design leaders to shape the roadmap for a product area, influencing priorities based on technical tradeoffs and client needs"
+      - "Served as a peer to senior product and design executives in setting cross-organization strategy, aligning engineering direction with business priorities across multiple product lines or client segments"
+  - id: ai_force_multiplier
+    weight: 0.2
+    question: "How much has the candidate driven the adoption of AI tools or AI-powered capabilities to multiply engineering output or improve the platform, based on `resume`?"
+    levels:
+      - No evidence in the resume of driving adoption or use of AI tools or AI-powered capabilities in engineering work
+      - "Used AI-assisted tools such as coding assistants or AI-based testing tools within their own individual work, without driving broader adoption"
+      - "Championed adoption of AI tools or AI-driven features across a team or product area, changing how that team built or delivered software"
+      - "Set organization-wide direction for applying AI to multiply engineering productivity or embed AI capabilities into the platform, influencing strategy across multiple teams or business lines"
+  - id: ai_tooling_hands_on_depth
+    weight: 0.1
+    question: "How hands-on is the candidate's personal experience using AI-powered development tools or building AI-enabled software delivery pipelines (\"software factories\"), based on `resume`?"
+    levels:
+      - "No evidence in the resume of personal, hands-on use of AI development tools or AI-enabled delivery pipelines"
+      - "Used individual AI coding assistants or point AI tools directly in their own work, such as code completion or test generation tools"
+      - "Personally configured or customized AI tooling or pipelines for a team, such as setting up an AI-assisted code review process or an automated AI-driven build and test pipeline"
+      - "Personally designed or built an AI-powered software factory or tooling platform used across multiple teams, directly shaping its architecture rather than only directing others to adopt it"
+
+thresholds:
+  must_have_pass: 0.8
+  must_have_fail: 0.2
+  min_confidence: 0.45
