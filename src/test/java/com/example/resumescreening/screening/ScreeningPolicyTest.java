@@ -104,4 +104,59 @@ class ScreeningPolicyTest {
 			.containsExactly("meets-high", "meets-low", "review", "missing");
 	}
 
+	@Test
+	void refusedMustHaveGoesToReviewWithNoValue() {
+		CandidateResult result = ScreeningPolicy.decide("r", job,
+				TestAnswers.strong(job).refuse("python_professional").response());
+
+		assertThat(result.status()).isEqualTo(Status.REVIEW);
+		assertThat(result.reasons()).containsExactly("declined: Python professional");
+		assertThat(result.mustHaves()).containsEntry("python_professional", null);
+		assertThat(result.composite()).isCloseTo(1.0, within(1e-9));
+	}
+
+	@Test
+	void refusedSkillGoesToReviewAndAddsNothingToComposite() {
+		CandidateResult result = ScreeningPolicy.decide("r", job,
+				TestAnswers.strong(job).refuse("python_depth").response());
+
+		assertThat(result.status()).isEqualTo(Status.REVIEW);
+		assertThat(result.reasons()).containsExactly("declined: Python depth");
+		assertThat(result.scores()).containsEntry("python_depth", null);
+		assertThat(result.confidences()).containsEntry("python_depth", null);
+		// Its weight stays in the total, so the composite drops by its share.
+		assertThat(result.composite()).isCloseTo(1.0 - 0.30 / job.totalWeight(), within(1e-9));
+	}
+
+	@Test
+	void refusalDoesNotDowngradeMissing() {
+		CandidateResult result = ScreeningPolicy.decide("r", job,
+				TestAnswers.strong(job).mustHave("python_professional", 0.01).refuse("python_depth").response());
+
+		assertThat(result.status()).isEqualTo(Status.MISSING);
+		assertThat(result.reasons()).containsExactly("not shown: Python professional (0.01)",
+				"declined: Python depth");
+	}
+
+	@Test
+	void refusalAfterAMissingMustHaveStaysMissingAndKeepsReasonOrder() {
+		// backend_services comes after python_professional in the spec, so the refusal follows the MISSING one.
+		CandidateResult result = ScreeningPolicy.decide("r", job,
+				TestAnswers.strong(job).mustHave("python_professional", 0.01).refuse("backend_services").response());
+
+		assertThat(result.status()).isEqualTo(Status.MISSING);
+		assertThat(result.reasons()).containsExactly("not shown: Python professional (0.01)",
+				"declined: Backend services");
+	}
+
+	@Test
+	void refusalBeforeAMissingMustHaveIsStillMissing() {
+		CandidateResult result = ScreeningPolicy.decide("r", job,
+				TestAnswers.strong(job).refuse("python_professional").mustHave("backend_services", 0.01).response());
+
+		assertThat(result.status()).isEqualTo(Status.MISSING);
+		assertThat(result.reasons()).containsExactly("declined: Python professional",
+				"not shown: Backend services (0.01)");
+	}
+
 }

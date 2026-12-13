@@ -47,7 +47,7 @@ public class JobSpecRepository {
 	static final Pattern ITEM_ID = Pattern.compile("[a-z0-9_]+");
 
 	static final String HEADER = """
-			# Job spec for the screener. Everything the model judges comes from here;
+			# Job spec for the screener. Everything the model assesses comes from here;
 			# weights and thresholds are applied in code, so editing them re-ranks from
 			# cached answers without new API calls.
 

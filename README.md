@@ -1,8 +1,8 @@
 # Resume screening with TypeSafe
 
-A Spring Boot REST API that ranks resumes against a job spec using [TypeSafe](https://docs.typesafe.ai) judgments, with weights, gates, and human-review rules kept in code.
+A Spring Boot REST API that ranks resumes against a job spec using [TypeSafe](https://docs.typesafe.ai) assessments (or, optionally, OpenAI's Decisions API with `gpt-6-luna`), with weights, gates, and human-review rules kept in code.
 
-**Docs:** [How Jev works and what the scores mean](docs/jev-resume-screening.md) ([HTML version](docs/jev-resume-screening.html)) · [Job spec guide: structure, thresholds and validation](docs/job-spec-guide.md) ([HTML version](docs/job-spec-guide.html)) · [Screening workflow: animated diagram of the Java classes, with Jev as the only source of judgments](docs/screening-workflow.html) · [Cache workflow: how Jev's answers are keyed, stored in `.cache/` and replayed](docs/cache-workflow.html) (open the HTML files in a browser).
+**Docs:** [How Jev works and what the scores mean](docs/jev-resume-screening.md) ([HTML version](docs/jev-resume-screening.html)) · [How gpt-6-luna works, with a comparison to Jev](docs/gpt-6-luna-resume-screening.md) ([HTML version](docs/gpt-6-luna-resume-screening.html)) · [Job spec guide: structure, thresholds and validation](docs/job-spec-guide.md) ([HTML version](docs/job-spec-guide.html)) · [Screening workflow: animated diagram of the Java classes, with the active model (Jev or gpt-6-luna) as the only source of assessments](docs/screening-workflow.html) · [Cache workflow: how Jev's answers are keyed, stored in `.cache/` and replayed](docs/cache-workflow.html) (open the HTML files in a browser).
 
 ## Run
 
@@ -20,6 +20,16 @@ You can also `export TYPESAFE_API_KEY=...`. An exported variable takes priority 
 The app starts without a key. Listing jobs and previewing requests still work, and screening returns 503 until a key is set.
 
 `ANTHROPIC_API_KEY` is optional. Set it the same way to turn on Claude suggestions in the job spec editor (see below).
+
+**Choosing the model.** Jev answers by default. To screen with OpenAI's `gpt-6-luna` instead, set `OPENAI_API_KEY` and `SCREENING_PROVIDER=openai` (exported or in `.env`) and restart:
+
+| Setting | Values | Notes |
+| --- | --- | --- |
+| `SCREENING_PROVIDER` (`screening.provider`) | `typesafe` (default) or `openai` | One model is active at a time. Anything else stops the app at startup. |
+| `TYPESAFE_API_KEY` | | Needed when the provider is `typesafe` |
+| `OPENAI_API_KEY` | | Needed when the provider is `openai`. Without it screening returns 503 with a message that names this variable |
+
+The two models keep separate caches, and only the active model's folder is read, counted or cleared: Jev's answers in `.cache/` and gpt-6-luna's in `.cache-openai/`. Switching never mixes them, and switching back replays the old answers for free. The web app shows which model is active. `GET /api/screenings/model` reports it too. The job spec, the policy and the ranking are the same for both. The differences (field references, refusals and confidence) are in the [gpt-6-luna doc](docs/gpt-6-luna-resume-screening.md), with real numbers from both models side by side.
 
 ## Web app
 
@@ -41,6 +51,7 @@ Add `-Dskip.frontend` to any Maven command to skip building and testing the web 
 
 | Method | Path | Does |
 | --- | --- | --- |
+| GET | `/api/screenings/model` | The active screening model (`{provider, model, enabled}`) |
 | GET | `/api/jobs` | List the loaded job specs, each with the `version` a save must send back |
 | POST | `/api/jobs` | Create `jobs/<id>.yaml` (and `resumes/<id>_candidates/`) from a spec; 409 if the id exists, 400 with `errors` if invalid |
 | PUT | `/api/jobs/{id}` | Save a spec (`{version, spec}`); 409 if the file changed on disk since `version` |
@@ -49,7 +60,7 @@ Add `-Dskip.frontend` to any Maven command to skip building and testing the web 
 | POST | `/api/assist/summary`, `/skill-question`, `/skill-levels`, `/must-have`, `/skill` | Claude drafts for the editor (`{draft, index, hint, count}`); 503 without `ANTHROPIC_API_KEY` |
 | POST | `/api/screenings/{jobId}` | Screen uploaded resumes (multipart `files`: .txt, .md, .pdf) |
 | POST | `/api/screenings/{jobId}/folder?path=` | Screen a folder inside `resumes/`, normally the job's own folder such as `senior_backend_engineer_candidates` (a blank `path` means `resumes/` itself, which holds no resumes) |
-| POST | `/api/screenings/{jobId}/preview` | Show the TypeSafe request for one resume (uploaded `files` or `?path=`; `name` picks the resume, otherwise the first) without calling the API. The `X-Answer-Cached` header says whether screening it would be free |
+| POST | `/api/screenings/{jobId}/preview` | Show the request for one resume (uploaded `files` or `?path=`; `name` picks the resume, otherwise the first) without calling the API. The reply is `{provider, model, state, questions, wire}`, where `wire` is the exact body the active model would receive. The `X-Answer-Cached` header says whether screening it would be free |
 | POST | `/api/screenings/{jobId}/preview-text` | The same, for resume text that isn't saved yet (JSON `{name, text}`) |
 | POST | `/api/screenings/{jobId}/cache-status` | `{total, cached}` for uploaded `files` or `?path=`: how many resumes would be answered from the cache |
 | GET | `/api/resume-folders` | Folders under `resumes/` with their resume counts |
@@ -57,7 +68,7 @@ Add `-Dskip.frontend` to any Maven command to skip building and testing the web 
 | GET | `/api/resume-folders/{folder}/resumes/{fileName}?redacted=` | One resume's text (PDFs extracted). `redacted=false` includes contact details; `true`, the default, is the text as Jev receives it |
 | GET | `/api/resume-folders/{folder}/files/{fileName}` | The stored file, byte for byte (a PDF opens in the browser) |
 | GET | `/api/screenings/{jobId}/cache` | `{count}`: how many answers are cached for the job |
-| DELETE | `/api/screenings/{jobId}/cache` | Delete every cached answer for the job (`{removed}`); the next screening calls Jev again |
+| DELETE | `/api/screenings/{jobId}/cache` | Delete every cached answer for the job under the active model (`{removed}`); the next screening calls the model again |
 | POST | `/api/resumes/text?redacted=` | The text of uploaded resumes (multipart `files`), with the same `redacted` rules |
 
 Add `?format=csv` to either screening endpoint to get a CSV instead of JSON.
@@ -82,7 +93,7 @@ Included roles:
 | `technical_product_owner` | Technical Product Owner | 10 in `resumes/technical_product_owner_candidates/` |
 | `senior_software_application_designer` | Senior Software Application Designer | 10 in `resumes/senior_software_application_designer_candidates/` |
 
-Errors are returned as RFC 9457 problem details: 404 for an unknown job, 400 for a bad file or a folder outside `resumes/`, 503 when there is no API key, and 502 when TypeSafe fails.
+Errors are returned as RFC 9457 problem details: 404 for an unknown job, 400 for a bad file or a folder outside `resumes/`, 503 when the active model's API key is missing, and 502 when the model's API fails.
 
 ## How it works
 
@@ -96,16 +107,16 @@ For each resume, one request asks every question in parallel:
 The code then:
 - removes emails, phone numbers and profile links before sending the resume ([Redactor](src/main/java/com/example/resumescreening/screening/Redactor.java))
 - sets a candidate to `missing` if any must-have falls below `must_have_fail`. Values between the two thresholds go to `review`
-- sends the candidate to `review` if a skill weighted 0.2 or more has a Score confidence below `min_confidence`
+- sends the candidate to `review` if a skill weighted 0.2 or more has a Score confidence below `min_confidence`, or if the model declines (refuses) any question. A declined must-have or skill is left blank, shown as `declined: <name>` in the reasons, and adds 0 to the composite (refusals are an OpenAI answer type)
 - ranks by status, then by the weighted composite ([ScreeningPolicy](src/main/java/com/example/resumescreening/screening/ScreeningPolicy.java))
 
-TypeSafe has no Java SDK, so [TypeSafeClient](src/main/java/com/example/resumescreening/typesafe/TypeSafeClient.java) calls `POST /v1/systemone` directly. It retries 429, 500, 502, 503, 504 and 529 responses and connection errors with exponential backoff, and caps concurrent requests at `typesafe.max-concurrent`.
+Both models sit behind one interface, [Assessor](src/main/java/com/example/resumescreening/assess/Assessor.java), and `screening.provider` picks the implementation at startup. TypeSafe has no Java SDK, so [TypeSafeClient](src/main/java/com/example/resumescreening/typesafe/TypeSafeClient.java) calls `POST /v1/systemone` directly. [OpenAiDecisionsClient](src/main/java/com/example/resumescreening/openai/OpenAiDecisionsClient.java) calls `POST /v1/decisions`. Both retry 429, 500, 502, 503, 504 and 529 responses and connection errors with exponential backoff, and cap concurrent requests at `typesafe.max-concurrent` or `openai.max-concurrent`.
 
-Raw answers are cached in `.cache/<job id>/`, keyed by the full request. The Screen page's **Clear cache for this job** button deletes one job's answers. Changing a `weight` or a threshold and restarting re-ranks with no API calls. Changing a question or a level re-asks only the affected requests. Settings are in [application.yml](src/main/resources/application.yml).
+Raw answers are cached in `.cache/<job id>/` (Jev) or `.cache-openai/<job id>/` (gpt-6-luna), keyed by the full request. The Screen page's **Clear cache for this job** button deletes one job's answers. Changing a `weight` or a threshold and restarting re-ranks with no API calls. Changing a question or a level re-asks only the affected requests. Settings are in [application.yml](src/main/resources/application.yml).
 
 ## Adding a role
 
-Use **New job** in the web app, or copy any spec in `jobs/` to `jobs/<id>.yaml` and press **Reload specs from disk** (or restart). Put its resumes in `resumes/<id>_candidates/`. The [job spec guide](docs/job-spec-guide.md) explains every field, the thresholds and the validation rules. Keep every criterion job-related, and write Score levels as concrete situations that make sense on their own. Before you trust a ranking, check it against a set of resumes your recruiters have already judged, and tune the thresholds on that set. The output is meant to decide which resumes a person reads first. It should not make the hiring decision.
+Use **New job** in the web app, or copy any spec in `jobs/` to `jobs/<id>.yaml` and press **Reload specs from disk** (or restart). Put its resumes in `resumes/<id>_candidates/`. The [job spec guide](docs/job-spec-guide.md) explains every field, the thresholds and the validation rules. Keep every criterion job-related, and write Score levels as concrete situations that make sense on their own. Before you trust a ranking, check it against a set of resumes your recruiters have already assessed, and tune the thresholds on that set. The output is meant to decide which resumes a person reads first. It should not make the hiring decision.
 
 ## Test
 

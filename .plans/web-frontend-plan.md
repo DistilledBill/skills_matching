@@ -120,7 +120,7 @@ A shared component, used on the Screen page, in the Results side panel and on ea
 4.2. **Claude-drafted job overview:** describe the job in a few words and press **Draft job overview** to get a suggested summary. See [Phase 4.2](#phase-42-claude-drafted-job-overview) below. **Done**, including the manual check with a real key (2 calls).
 4.3. **Must-have names on the Jobs and Results pages:** a subtitle above each must-have's requirement, and one Results column per must-have. See [Phase 4.3](#phase-43-must-have-names-on-the-jobs-and-results-pages) below. **Done**, including reasons that use the same names.
 4.4. **Candidate panel docked beside the results, with a splitter:** see [Phase 4.4](#phase-44-candidate-panel-docked-beside-the-results) below. **Done**.
-4.5. **Screening workflow diagram (docs):** an animated page of the screening classes, with Jev as the only source of judgments, fitting one screen on laptops and desktops. See [Phase 4.5](#phase-45-screening-workflow-diagram-docs) below. **Done**.
+4.5. **Screening workflow diagram (docs):** an animated page of the screening classes, with Jev as the only source of assessments, fitting one screen on laptops and desktops. See [Phase 4.5](#phase-45-screening-workflow-diagram-docs) below. **Done**.
 4.6. **Cache workflow diagram (docs):** an animated page on how Jev's answers are keyed, stored in `.cache/`, and rehydrated into results, with a note on orphaned entries. See [Phase 4.6](#phase-46-cache-workflow-diagram-docs) below.
 
 ## Phase 1.1: clearer scores and weights
@@ -491,7 +491,7 @@ Writing good questions and levels is the hard part of a spec. Each must stand on
 - **`assist/SpecAssistant`:** builds the prompts and checks the results.
   - **System prompt:** the spec-writing rules, kept in `src/main/resources/assist/spec-writing-rules.md`, drawn from section 7 of the job spec guide ("Writing a good spec") and `QuestionBuilder`'s fixed must-have question. The rules:
     - questions stand alone and refer to `` `resume` `` (and `` `job.summary` `` or `` `job.target_level` `` only when the question is about them)
-    - one narrow judgment per skill
+    - one narrow assessment per skill
     - levels are ordered least to most, each a concrete situation that stands on its own
     - requirements have a clear boundary and are provable from a resume
     - ids are snake_case
@@ -624,13 +624,13 @@ The candidate panel opens over the results table, covering it. You want it docke
 
 ### Why
 
-A visual explanation of how the Java classes screen resumes against a job spec, and of Jev's role: it is the only source of judgments, and the code only prepares what it reads, calls it, caches its answers and applies the spec afterwards.
+A visual explanation of how the Java classes screen resumes against a job spec, and of Jev's role: it is the only source of assessments, and the code only prepares what it reads, calls it, caches its answers and applies the spec afterwards.
 
 ### The page (built)
 
 - `docs/screening-workflow.html`, a standalone page (no .md pair, no build step), linked from the README and `CLAUDE.md`.
-- The screening classes by package, with arrows for calls and data, in seven steps: startup, request, load, redact and build the request, Jev judges, decide, rank and respond.
-- Jev is the largest node, outside a dashed "Java app | TypeSafe API" line, labelled "the only source of judgments", with what it reads, answers and never sees, and a live status (not involved, judging, answered earlier, unavailable). Its answers keep Jev's colour until `ScreeningPolicy` applies the spec.
+- The screening classes by package, with arrows for calls and data, in seven steps: startup, request, load, redact and build the request, Jev assesses, decide, rank and respond.
+- Jev is the largest node, outside a dashed "Java app | TypeSafe API" line, labelled "the only source of assessments", with what it reads, answers and never sees, and a live status (not involved, assessing, answered earlier, unavailable). Its answers keep Jev's colour until `ScreeningPolicy` applies the spec.
 - Controls: play/pause, back, next, restart, speed, and scenarios: all cached, cache miss (with a 429 retry) and error (503s → `TypeSafeException` → 502). Selecting a class shows its file, role, methods and relation to Jev.
 - Light and dark themes; reduced motion shows each step without movement; print gives the diagram plus the seven steps written out.
 - Facts were checked against the code by an independent agent; its 8 wording fixes are in.

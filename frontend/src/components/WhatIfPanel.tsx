@@ -8,7 +8,7 @@ const round2 = (v: number) => Math.round(v * 100) / 100
 
 /**
  * Sliders for the skill weights and thresholds. Changes re-rank the table in the browser only;
- * nothing is saved and no API call is made, because Jev never sees weights or thresholds.
+ * nothing is saved and no API call is made, because the model never sees weights or thresholds.
  */
 export function WhatIfPanel({
   job,

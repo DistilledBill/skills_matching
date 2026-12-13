@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gpt-6-luna Resume Screening</title>
+<meta name="description" content="How OpenAI's gpt-6-luna model and its Decisions API work, what their numbers mean, and how this project turns them into a ranked shortlist.">
+<style>
+  :root {
+    --bg: #fbfbfa;
+    --surface: #ffffff;
+    --fg: #1d1d1f;
+    --muted: #5f6368;
+    --border: #e2e2df;
+    --code-bg: #f3f3f1;
+    --accent: #b0368f;
+    --accent-soft: #f7e6f2;
+    --bar: #8a8f98;
+    --good: #1f7a4d;
+    --warn: #9a6400;
+    --bad: #b3261e;
+    --comment: #7b8088;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151517;
+      --surface: #1c1c1f;
+      --fg: #ececec;
+      --muted: #a2a5ab;
+      --border: #313136;
+      --code-bg: #232327;
+      --accent: #f07ccf;
+      --accent-soft: #3a2233;
+      --bar: #7d828b;
+      --good: #5cc98f;
+      --warn: #e0a84a;
+      --bad: #f08a80;
+      --comment: #8d9199;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  a { color: var(--accent); }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; }
+  :not(pre) > code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    line-height: 1.5;
+    /* Examples are written to fit; wrapping is only a fallback on narrow screens, never a scrollbar. */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  pre .c { color: var(--comment); }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 16px;
+  }
+  nav.toc {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin: 16px 0 0;
+    font-size: 0.92em;
+  }
+  nav.toc strong { display: block; margin-bottom: 4px; }
+  nav.toc ol { margin: 0; padding-left: 1.2em; }
+  nav.toc a { color: var(--fg); text-decoration: none; }
+  nav.toc a:hover { color: var(--accent); }
+  main { min-width: 0; max-width: 780px; padding-bottom: 64px; }
+  @media (min-width: 1000px) {
+    .layout { grid-template-columns: 220px minmax(0, 1fr); gap: 48px; }
+    nav.toc {
+      position: sticky; top: 24px; align-self: start;
+      margin-top: 48px; border: none; background: none; padding: 0;
+    }
+  }
+  h1 { font-size: 2.1em; line-height: 1.2; margin: 40px 0 8px; }
+  .lede { color: var(--muted); font-size: 1.1em; margin: 0 0 8px; }
+  .tagline { color: var(--muted); font-size: 0.92em; font-style: italic; margin: 0 0 24px; }
+  h2 { font-size: 1.5em; margin: 56px 0 12px; padding-top: 16px; border-top: 1px solid var(--border); }
+  h3 { font-size: 1.15em; margin: 32px 0 8px; }
+  .note {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+  }
+  .table-wrap { overflow-x: auto; margin: 16px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93em; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.total td { font-weight: 600; border-bottom: none; }
+  .pill { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 0.85em; font-weight: 600; border: 1px solid currentColor; }
+  .meets { color: var(--good); }
+  .review { color: var(--warn); }
+  .missing { color: var(--bad); }
+  figure { margin: 20px 0; }
+  figcaption { color: var(--muted); font-size: 0.88em; margin-top: 6px; }
+  .scroll-x { overflow-x: auto; }
+  .flow svg { min-width: 560px; width: 100%; height: auto; display: block; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+  .chart { border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 12px; }
+  .chart h4 { margin: 0 0 2px; font-size: 0.95em; }
+  .chart p { margin: 0 0 6px; color: var(--muted); font-size: 0.85em; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: var(--fg); }
+  svg .muted { fill: var(--muted); }
+  svg .box { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+  svg .box.model { fill: var(--accent-soft); stroke: var(--accent); }
+  svg .arrow { stroke: var(--muted); stroke-width: 1.6; fill: none; marker-end: url(#arrowhead); }
+  svg .bar { fill: var(--bar); }
+  svg .axis { stroke: var(--muted); stroke-width: 1.5; }
+  svg .marker { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+  ul, ol { padding-left: 1.3em; }
+  li { margin: 4px 0; }
+  .formula { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg); border-radius: 8px; padding: 10px 14px; margin: 12px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .caption { color: var(--muted); font-size: 0.88em; margin-top: -6px; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    nav.toc { display: none; }
+    .layout { display: block; max-width: none; padding: 0; }
+    main { max-width: none; padding-bottom: 0; }
+    h1 { margin-top: 0; }
+    h2 { margin-top: 28px; }
+    h2, h3 { break-after: avoid; }
+    pre, .formula { font-size: 8.5pt; }
+    pre, .formula, figure, tr, .note, .chart { break-inside: avoid; }
+    .table-wrap, .scroll-x { overflow: visible; }
+    table { font-size: 9pt; }
+    th, td { padding: 5px 6px; }
+    th { white-space: normal; }
+    .flow svg { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav class="toc" aria-label="Contents">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#what-luna-is">What gpt-6-luna is</a></li>
+      <li><a href="#building-blocks">The building blocks</a></li>
+      <li><a href="#numbers">What the numbers mean</a></li>
+      <li><a href="#applied">How this project applies gpt-6-luna</a></li>
+      <li><a href="#reading">Reading a result</a></li>
+      <li><a href="#tuning">Tuning and limits</a></li>
+      <li><a href="#jev">Comparing it with Jev</a></li>
+      <li><a href="#glossary">Glossary</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <h1>gpt-6-luna and the resume screener</h1>
+    <p class="lede">How OpenAI's gpt-6-luna model and its Decisions API work, what their numbers mean, and how this project turns them into a ranked shortlist.</p>
+    <p class="tagline">Co-designed and implemented with Claude and Bill Stamatakis</p>
+
+    <div class="note">
+      <p style="margin-top:0"><strong>Where the numbers come from.</strong> Every example below is real output from <code>gpt-6-luna</code> on the ten sample resumes (<code>candidate_a</code> to <code>candidate_j</code>) in <a href="../resumes/director_of_engineering_candidates/"><code>resumes/director_of_engineering_candidates/</code></a>, screened against <a href="../jobs/director_of_engineering.yaml"><code>jobs/director_of_engineering.yaml</code></a> on 2026-12-12 and replayed from <code>.cache-openai/</code>. The Jev numbers it is compared with are from <code>jev-1.14.0</code> (reached through <code>jev-latest</code>) on the same resumes and spec, recorded the same day. Section 7 also uses a second job, <a href="../jobs/md_prod_payments.yaml"><code>md_prod_payments</code></a>: its gpt-6-luna answers are from 2026-12-12 too, but its Jev answers are older, from <code>jev-1.13.0</code> on 2026-09-30. OpenAI offers no dated snapshot of gpt-6-luna, so if you rerun it you may see differences.</p>
+      <p style="margin-bottom:0">This is the companion to <a href="jev-resume-screening.html">Jev and the resume screener</a>. The job spec, the policy and the ranking are the same for both models; this document covers what changes when gpt-6-luna answers.</p>
+    </div>
+
+    <!-- 1 -->
+    <h2 id="what-luna-is">1. What gpt-6-luna is</h2>
+    <p>gpt-6-luna is the model behind OpenAI's <strong>Decisions API</strong> (<code>POST /v1/decisions</code>), and the only model that API accepts. Like Jev, it reads natural language but <strong>does not write text</strong> for you to parse. You send shared input and a list of questions whose possible answers you define. It returns a typed answer for each question, with probabilities. OpenAI says the Decisions API returns typed answers "about 10x faster than the Responses API".</p>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th></th><th>Chat LLM</th><th>Reasoning model</th><th>gpt-6-luna (Decisions API)</th></tr></thead>
+      <tbody>
+        <tr><th>Output</th><td>Free-form text</td><td>Text after a chain of reasoning</td><td>Typed answers with probabilities</td></tr>
+        <tr><th>Explains itself</th><td>Yes, in prose</td><td>Yes, at length</td><td>No. Your code gives the reasons</td></tr>
+        <tr><th>Speed and cost</th><td>Moderate</td><td>Slow and expensive</td><td>Fast and cheap; up to 400 questions per call</td></tr>
+        <tr><th>Good at</th><td>Writing, conversation</td><td>Multi-step problems</td><td>Quick, focused assessments that code consumes</td></tr>
+      </tbody>
+    </table></div>
+
+    <p>What matters for this project:</p>
+    <ul>
+      <li><strong>Constrained.</strong> An answer is always one of the types you asked for: a probability, a choice from your list, or a position on your levels. The one exception is a <strong>refusal</strong>, where the model declines a single question (<a href="#refusal">section 3.4</a>).</li>
+      <li><strong>No published calibration claim.</strong> OpenAI does not say how gpt-6-luna was trained or whether its probabilities are calibrated. Its guide says to "use labeled examples from your application to set thresholds" and to choose them "based on the cost of false positives and false negatives". Treat every threshold in this project as something to check on your own data.</li>
+      <li><strong>Adapted through what you send.</strong> This project adapts it to the job only through the input, the question wording and the answer definitions. OpenAI's guide links a page on training for Decisions, which this project does not use.</li>
+      <li><strong>Text, images and JSON.</strong> Input can hold text, images and JSON, but not files. PDFs must be converted to text first, which this project does with PDFBox.</li>
+      <li><strong>Limits.</strong> 1 to 400 questions per request, 2 to 10 levels per score question, and an <code>input_json</code> part of at most 256 KiB, 32 levels deep and 10,000 values. OpenAI publishes no context-window size for gpt-6-luna and says nothing about languages, so test before screening resumes that aren't in English.</li>
+      <li><strong>Pricing.</strong> Uncached input costs $0.10 per million tokens. The Decisions guide says output tokens are not charged. The general pricing page lists an output rate for gpt-6-luna, but every response in the recorded run reported 0 output tokens, so it made no difference. If a new response ever reports output tokens, the screener logs a warning so you can check the bill. One Director resume costs about 2,170 input tokens, roughly $0.22 per thousand resumes.</li>
+      <li><strong>Model names.</strong> <code>gpt-6-luna</code> is the only name. There is no dated snapshot or alias, so there is nothing to pin (<a href="#tuning">section 6</a>), and every response reports just <code>gpt-6-luna</code>.</li>
+    </ul>
+    <p>Sources: <a href="https://developers.openai.com/api/docs/guides/decisions">Decisions guide</a>, <a href="https://developers.openai.com/api/reference/resources/decisions/methods/create/index.md">Decisions API reference</a>, <a href="https://developers.openai.com/api/docs/pricing.md">Pricing</a>.</p>
+
+    <!-- 2 -->
+    <h2 id="building-blocks">2. The building blocks</h2>
+    <p>Every call is <code>POST https://api.openai.com/v1/decisions</code> with three fields:</p>
+<pre><code>{
+  "model": "gpt-6-luna",
+  "input": [{"role": "user", "content": [
+    {"type": "input_text", "text": "&lt;the field note&gt;"},
+    {"type": "input_json", "data": {"job": {...}, "resume": "..."}}
+  ]}],
+  "questions": [
+    {"type": "predicate", "instructions": "..."},
+    {"type": "score", "instructions": "...",
+     "levels": [{"label": "level 0", "description": "..."}, ...]}
+  ]
+}</code></pre>
+    <ul>
+      <li><strong>Input</strong> is the shared evidence every question sees. It can be a plain string or a list of messages. Here it is one user message with two parts: a short note on how questions refer to fields (<a href="#design">section 4.3</a>), then the state as JSON, <code>{ "job": {title, target_level, summary}, "resume": "&lt;redacted text&gt;" }</code>. It is the same state Jev receives.</li>
+      <li><strong>Questions</strong> are a <strong>list</strong>, not a map. Each question has:
+        <ul>
+          <li><strong><code>type</code></strong>: <code>predicate</code>, <code>score</code> or <code>choice</code>.</li>
+          <li><strong><code>instructions</code></strong>: the question itself. The API takes a string or a list of parts; this project always sends one string.</li>
+          <li><strong><code>levels</code></strong> (score) or <strong><code>choices</code></strong> (choice): the possible answers.</li>
+          <li>An optional <strong><code>name</code></strong>. OpenAI's guide recommends one, but this project <strong>sends no names</strong>, so the model never sees the internal ids. The instructions must make sense on their own, just as with Jev.</li>
+        </ul>
+      </li>
+      <li><strong>Question types:</strong></li>
+    </ul>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Type</th><th>Asks</th><th>Returns</th><th>Used here for</th></tr></thead>
+      <tbody>
+        <tr><td><strong>predicate</strong></td><td>Is this true?</td><td><code>probability</code> that it is true, 0 to 1</td><td>Must-have requirements</td></tr>
+        <tr><td><strong>score</strong></td><td>Where on this scale? (2–10 levels, lowest first)</td><td><code>score</code>, <code>confidence</code>, <code>probabilities</code></td><td>Graded skills</td></tr>
+        <tr><td><strong>choice</strong></td><td>Which one of these options? (2–255)</td><td><code>choice</code>, <code>confidence</code>, <code>probabilities</code></td><td>Not used in this project</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li><strong>Answers come back in question order.</strong> The reference says so, and the response holds a plain <code>answers</code> list. With no names sent, <strong>position is the only link</strong> between a question and its answer.</li>
+      <li><strong>Independent questions together.</strong> The guide says to put independent questions in one request and to use separate requests when a decision depends on an earlier answer. It does not say whether questions are answered in parallel. This project asks all nine Director questions in <strong>one request per resume</strong>.</li>
+    </ul>
+    <p>Here is the real response for candidate_e, shortened to one predicate and one score:</p>
+<pre><code>{
+  "model": "gpt-6-luna",
+  "answers": [
+    {"type": "predicate", "name": null, "probability": 1.0},
+    {"type": "score", "name": null, "score": 2.91,
+     "confidence": 0.24,
+     "probabilities": [
+       {"value": 0, "label": "level 0", "probability": 0.0},
+       {"value": 1, "label": "level 1", "probability": 0.0},
+       {"value": 2, "label": "level 2", "probability": 0.47},
+       {"value": 3, "label": "level 3", "probability": 0.15},
+       {"value": 4, "label": "level 4", "probability": 0.38}
+     ]}
+  ],
+  "usage": {"input_tokens": 2167, "output_tokens": 0}
+}</code></pre>
+    <p><code>usage</code> also reports cached and reasoning tokens. Every one of those was 0 in the recorded run.</p>
+
+    <!-- 3 -->
+    <h2 id="numbers">3. What the numbers mean</h2>
+    <p>This section covers the numbers gpt-6-luna returns and the numbers this project computes from them. Keep the two apart: the model never sees weights, thresholds or statuses.</p>
+
+    <h3 id="predicate">3.1 predicate: <code>probability</code> is a probability, not a grade</h3>
+    <p>A predicate answer is one number: <strong>the model's estimate that the statement is true.</strong></p>
+    <div class="table-wrap"><table>
+      <thead><tr><th><code>probability</code></th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>near 1</td><td>Confident yes</td></tr>
+        <tr><td>near 0.5</td><td><strong>Can't tell</strong>: yes and no are about equally likely</td></tr>
+        <tr><td>near 0</td><td>Confident no</td></tr>
+      </tbody>
+    </table></div>
+    <p>As with Jev's Noul, 0.5 does <strong>not</strong> mean "medium". A predicate is only for a condition with a clear yes/no boundary. To measure <em>how much</em>, use a score.</p>
+    <p>Real answers for the must-have "Has used Python in a paid engineering role, as an engineer or a hands-on technical leader (not only coursework or hobby projects)":</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Resume</th><th class="num"><code>probability</code></th><th>Reading</th></tr></thead>
+      <tbody>
+        <tr><td>candidate_a (came up as a Python backend engineer)</td><td class="num"><strong>1.00</strong></td><td>Certain yes</td></tr>
+        <tr><td>candidate_e (leads Python and Django teams)</td><td class="num"><strong>1.00</strong></td><td>Certain yes</td></tr>
+        <tr><td>candidate_f (Go and Scala; "Occasionally write Python scripts for data analysis and tooling")</td><td class="num"><strong>1.00</strong></td><td>Certain yes, though Jev said 0.74</td></tr>
+        <tr><td>candidate_j</td><td class="num"><strong>0.19</strong></td><td>No</td></tr>
+        <tr><td>candidate_c (Java and C++ only)</td><td class="num"><strong>0.00</strong></td><td>Certain no</td></tr>
+      </tbody>
+    </table></div>
+    <p>gpt-6-luna gives <strong>exactly 0.00 or 1.00</strong> far more often than Jev: on 25 of the 30 Director must-have answers, against 3 for Jev. That matters for the gate (<a href="#tuning">section 6</a>).</p>
+
+    <h3 id="score">3.2 score: <code>score</code> is a position on levels you wrote</h3>
+    <p>You give an ordered list of levels, lowest first. gpt-6-luna returns a <strong>probability for each level</strong>, and <code>score</code> is their weighted average:</p>
+    <div class="formula">score = Σ (level index × probability of that level)</div>
+    <p>So <code>score</code> <strong>can land between levels</strong>. Real answer for candidate_e on <em>"How much accountability has the candidate had for the architecture, reliability, and scale of distributed backend systems?"</em>:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th class="num">Level</th><th>Description</th><th class="num">Probability</th></tr></thead>
+      <tbody>
+        <tr><td class="num">0</td><td>No backend systems work mentioned</td><td class="num">0.00</td></tr>
+        <tr><td class="num">1</td><td>Worked on or led a single service without scale or reliability concerns</td><td class="num">0.00</td></tr>
+        <tr><td class="num">2</td><td>Led the design or delivery of a multi-service system, with some attention to reliability</td><td class="num"><strong>0.47</strong></td></tr>
+        <tr><td class="num">3</td><td>Accountable for a team's platform handling significant traffic or data volume…</td><td class="num"><strong>0.15</strong></td></tr>
+        <tr><td class="num">4</td><td>Accountable across several teams for a high-scale platform's architecture and reliability…</td><td class="num"><strong>0.38</strong></td></tr>
+      </tbody>
+    </table></div>
+    <p><code>score = 2 × 0.47 + 3 × 0.15 + 4 × 0.38 = 2.91</code>. The score sits near level 3, but level 3 is the <strong>least</strong> likely of the three: the model is torn between 2 and 4. That is why you need the next number.</p>
+    <p>Unlike Jev, the response has no <code>legend</code>. Each <code>probabilities</code> entry repeats the <code>label</code> this project sent (<code>level 0</code>, <code>level 1</code>…), and the project maps those back to the level text from the spec.</p>
+
+    <h3 id="confidence">3.3 <code>confidence</code>: undocumented, so read it by example</h3>
+    <p>Score and choice answers also carry a <strong><code>confidence</code></strong> from 0 to 1. <strong>OpenAI does not say what it measures.</strong> Here is how it behaved in the recorded run, on the same <code>distributed_systems</code> question for three resumes. The bars are gpt-6-luna's probabilities per level, and the ◆ is where <code>score</code> lands:</p>
+
+    <figure>
+      <div class="charts">
+        <div class="chart">
+          <h4>candidate_h</h4>
+          <p>score 3.99 · confidence 0.99</p>
+          <svg viewBox="0 0 300 160" role="img" aria-label="candidate_h distributed_systems probabilities: level 3 1%, level 4 99%; score 3.99, confidence 0.99">
+            <rect class="bar" x="197" y="119" width="36" height="1"/>
+            <rect class="bar" x="262" y="21" width="36" height="99"/>
+            <text x="215" y="113" text-anchor="middle" font-size="12">1%</text>
+            <text x="280" y="16" text-anchor="middle" font-size="12">99%</text>
+            <line class="axis" x1="0" y1="120" x2="300" y2="120"/>
+            <polygon class="marker" points="279.4,111 288.4,120 279.4,129 270.4,120"/>
+            <g font-size="12" text-anchor="middle">
+              <text class="muted" x="20" y="148">0</text><text class="muted" x="85" y="148">1</text><text class="muted" x="150" y="148">2</text><text class="muted" x="215" y="148">3</text><text class="muted" x="280" y="148">4</text>
+            </g>
+          </svg>
+        </div>
+        <div class="chart">
+          <h4>candidate_c</h4>
+          <p>score 3.21 · confidence 0.79</p>
+          <svg viewBox="0 0 300 160" role="img" aria-label="candidate_c distributed_systems probabilities: level 2 2%, level 3 75%, level 4 23%; score 3.21, confidence 0.79">
+            <rect class="bar" x="132" y="118" width="36" height="2"/>
+            <rect class="bar" x="197" y="45" width="36" height="75"/>
+            <rect class="bar" x="262" y="97" width="36" height="23"/>
+            <text x="150" y="112" text-anchor="middle" font-size="12">2%</text>
+            <text x="215" y="40" text-anchor="middle" font-size="12">75%</text>
+            <text x="280" y="92" text-anchor="middle" font-size="12">23%</text>
+            <line class="axis" x1="0" y1="120" x2="300" y2="120"/>
+            <polygon class="marker" points="228.7,111 237.7,120 228.7,129 219.7,120"/>
+            <g font-size="12" text-anchor="middle">
+              <text class="muted" x="20" y="148">0</text><text class="muted" x="85" y="148">1</text><text class="muted" x="150" y="148">2</text><text class="muted" x="215" y="148">3</text><text class="muted" x="280" y="148">4</text>
+            </g>
+          </svg>
+        </div>
+        <div class="chart">
+          <h4>candidate_e</h4>
+          <p>score 2.91 · confidence 0.24</p>
+          <svg viewBox="0 0 300 160" role="img" aria-label="candidate_e distributed_systems probabilities: level 2 47%, level 3 15%, level 4 38%; score 2.91, confidence 0.24">
+            <rect class="bar" x="132" y="73" width="36" height="47"/>
+            <rect class="bar" x="197" y="105" width="36" height="15"/>
+            <rect class="bar" x="262" y="82" width="36" height="38"/>
+            <text x="150" y="68" text-anchor="middle" font-size="12">47%</text>
+            <text x="215" y="100" text-anchor="middle" font-size="12">15%</text>
+            <text x="280" y="77" text-anchor="middle" font-size="12">38%</text>
+            <line class="axis" x1="0" y1="120" x2="300" y2="120"/>
+            <polygon class="marker" points="209.2,111 218.2,120 209.2,129 200.2,120"/>
+            <g font-size="12" text-anchor="middle">
+              <text class="muted" x="20" y="148">0</text><text class="muted" x="85" y="148">1</text><text class="muted" x="150" y="148">2</text><text class="muted" x="215" y="148">3</text><text class="muted" x="280" y="148">4</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <figcaption>Levels 0–4: none · single service · multi-service system · a team's platform at scale · several teams at high scale. The more the probability spreads out, the lower the confidence.</figcaption>
+    </figure>
+
+    <p>Like Jev's confidence, it falls as the probability spreads out. <strong>Distance between levels seems to count too.</strong> candidate_e's technical_leadership answer splits 0.50 / 0.50 between the neighbouring levels 3 and 4 and gets 0.58. Their distributed_systems answer splits between levels 2 and 4, two steps apart, and gets 0.24. Jev gave the same resume 0.57 on that question (0.09, 0.33, 0.58 on levels 2–4).</p>
+    <p>The run is evidence, not a definition. The same cautions apply as for Jev:</p>
+    <ul>
+      <li>It is not the probability that the answer is correct.</li>
+      <li>It is not permission to act. The same confidence can be fine for a cheap decision and too low for an expensive one.</li>
+      <li>Low confidence usually means the levels overlap, or the resume supports two readings. Here, candidate_e's resume says they lead three teams with on-call and incident reviews, but gives no traffic or scale numbers. It is a signal to send the case to a person, or to reword the levels.</li>
+    </ul>
+
+    <h3 id="refusal">3.4 refusal: the model declined one question</h3>
+    <p>Any single answer can come back as <code>{"type": "refusal", "name": null}</code>. It is an answer, not an HTTP error, and the other questions in the request are still answered. OpenAI does not say what triggers one. No question was refused in the recorded run.</p>
+    <p>The screener treats a refusal as a reason for a person to look:</p>
+    <ul>
+      <li>The candidate's status becomes <code>review</code>, with the reason <code>declined: &lt;Label&gt;</code>.</li>
+      <li>The refused value is <code>null</code> in the JSON, a blank cell in the CSV, and "—" in the web app.</li>
+      <li>A refused skill adds 0 to the composite, but its weight stays in the total, so the candidate is not rewarded for the gap.</li>
+      <li>A response that holds a refusal is <strong>not cached</strong>, so the next screening asks again.</li>
+    </ul>
+
+    <h3 id="derived">3.5 Numbers this project computes (not gpt-6-luna)</h3>
+    <p>Everything below is plain Java in <a href="../src/main/java/com/example/resumescreening/screening/ScreeningPolicy.java"><code>ScreeningPolicy.java</code></a>, the same code that runs for Jev.</p>
+    <p><strong>Normalized score</strong> (the <code>scores</code> field in the output). This puts every skill on a 0 to 1 scale, whatever its number of levels:</p>
+    <div class="formula">normalized = score / (number of levels − 1)</div>
+    <p>candidate_e's distributed_systems is 2.91 / 4 = <strong>0.7275</strong>. system_design has 3 levels, so candidate_a's 1.8 there becomes 1.8 / 2 = <strong>0.90</strong>.</p>
+    <p><strong>Composite</strong> (the <code>composite</code> field). A weighted average of the normalized scores, using the weights from the job YAML:</p>
+    <div class="formula">composite = Σ (weight / total weight × normalized)</div>
+    <p>candidate_a:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Skill</th><th class="num">Weight</th><th class="num">Normalized</th><th class="num">Contribution</th></tr></thead>
+      <tbody>
+        <tr><td>python_depth</td><td class="num">0.15</td><td class="num">1.000</td><td class="num">0.150</td></tr>
+        <tr><td>distributed_systems</td><td class="num">0.25</td><td class="num">0.995</td><td class="num">0.249</td></tr>
+        <tr><td>data_stores</td><td class="num">0.10</td><td class="num">0.993</td><td class="num">0.099</td></tr>
+        <tr><td>technical_leadership</td><td class="num">0.30</td><td class="num">1.000</td><td class="num">0.300</td></tr>
+        <tr><td>domain_relevance</td><td class="num">0.10</td><td class="num">1.000</td><td class="num">0.100</td></tr>
+        <tr><td>system_design</td><td class="num">0.10</td><td class="num">0.900</td><td class="num">0.090</td></tr>
+        <tr class="total"><td>Composite</td><td class="num">1.00</td><td class="num"></td><td class="num">0.988</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>Status</strong>, using the thresholds in the job YAML:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Status</th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill missing">missing</span></td><td>Any must-have <code>probability</code> is <strong>below <code>must_have_fail</code> (0.20)</strong></td></tr>
+        <tr><td><span class="pill review">review</span></td><td>Otherwise, if any must-have is <strong>between 0.20 and <code>must_have_pass</code> (0.80)</strong>, any skill weighted <strong>0.2 or more</strong> has <code>confidence</code> <strong>below <code>min_confidence</code> (0.45)</strong>, or any question was <strong>refused</strong></td></tr>
+        <tr><td><span class="pill meets">meets</span></td><td>Otherwise</td></tr>
+      </tbody>
+    </table></div>
+    <p>In the Director spec the skills weighted 0.2 or more are distributed_systems (0.25) and technical_leadership (0.30).</p>
+    <p><strong>Rank.</strong> Candidates are sorted by status first (<code>meets</code>, then <code>review</code>, then <code>missing</code>) and by composite within each status.</p>
+    <p><strong>Reasons</strong> (the <code>reasons</code> field) are strings <strong>written by the code</strong> to say which rule fired, such as <code>uncertain: Distributed systems (conf 0.24)</code>. They are not an explanation from gpt-6-luna, which never explains itself.</p>
+
+    <!-- 4 -->
+    <h2 id="applied">4. How this project applies gpt-6-luna</h2>
+    <h3>4.1 The flow</h3>
+    <figure class="flow">
+      <div class="scroll-x">
+        <svg viewBox="0 0 700 250" role="img" aria-label="Flow: resumes, ResumeLoader, Redactor, request with field note, state and nine questions, gpt-6-luna, ScreeningPolicy, rank, JSON or CSV output">
+          <defs>
+            <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/>
+            </marker>
+          </defs>
+          <!-- row 1 -->
+          <rect class="box" x="10" y="20" width="140" height="62" rx="8"/>
+          <text x="80" y="46" text-anchor="middle" font-size="15" font-weight="600">Resumes</text>
+          <text class="muted" x="80" y="66" text-anchor="middle" font-size="12">upload or folder</text>
+
+          <rect class="box" x="190" y="20" width="140" height="62" rx="8"/>
+          <text x="260" y="46" text-anchor="middle" font-size="15" font-weight="600">ResumeLoader</text>
+          <text class="muted" x="260" y="66" text-anchor="middle" font-size="12">txt · md · pdf → text</text>
+
+          <rect class="box" x="370" y="20" width="140" height="62" rx="8"/>
+          <text x="440" y="46" text-anchor="middle" font-size="15" font-weight="600">Redactor</text>
+          <text class="muted" x="440" y="66" text-anchor="middle" font-size="12">email · phone · links</text>
+
+          <rect class="box" x="550" y="20" width="140" height="62" rx="8"/>
+          <text x="620" y="46" text-anchor="middle" font-size="15" font-weight="600">Request</text>
+          <text class="muted" x="620" y="66" text-anchor="middle" font-size="12">state + 9 questions</text>
+
+          <line class="arrow" x1="150" y1="51" x2="188" y2="51"/>
+          <line class="arrow" x1="330" y1="51" x2="368" y2="51"/>
+          <line class="arrow" x1="510" y1="51" x2="548" y2="51"/>
+          <line class="arrow" x1="620" y1="82" x2="620" y2="166"/>
+          <text class="muted" x="610" y="128" text-anchor="end" font-size="12">one request per resume</text>
+          <text class="muted" x="610" y="144" text-anchor="end" font-size="12">(cached in .cache-openai/)</text>
+
+          <!-- row 2 -->
+          <rect class="box model" x="550" y="168" width="140" height="62" rx="8"/>
+          <text x="620" y="194" text-anchor="middle" font-size="15" font-weight="600">gpt-6-luna</text>
+          <text class="muted" x="620" y="214" text-anchor="middle" font-size="12">predicates + scores</text>
+
+          <rect class="box" x="370" y="168" width="140" height="62" rx="8"/>
+          <text x="440" y="194" text-anchor="middle" font-size="15" font-weight="600">ScreeningPolicy</text>
+          <text class="muted" x="440" y="214" text-anchor="middle" font-size="12">weights · thresholds</text>
+
+          <rect class="box" x="190" y="168" width="140" height="62" rx="8"/>
+          <text x="260" y="194" text-anchor="middle" font-size="15" font-weight="600">Rank</text>
+          <text class="muted" x="260" y="214" text-anchor="middle" font-size="12">status, then composite</text>
+
+          <rect class="box" x="10" y="168" width="140" height="62" rx="8"/>
+          <text x="80" y="194" text-anchor="middle" font-size="15" font-weight="600">JSON / CSV</text>
+          <text class="muted" x="80" y="214" text-anchor="middle" font-size="12">with reasons</text>
+
+          <line class="arrow" x1="550" y1="199" x2="512" y2="199"/>
+          <line class="arrow" x1="370" y1="199" x2="332" y2="199"/>
+          <line class="arrow" x1="190" y1="199" x2="152" y2="199"/>
+        </svg>
+      </div>
+      <figcaption>Only the highlighted step is the model. Everything else is ordinary, testable Java, and the same for Jev.</figcaption>
+    </figure>
+    <ol>
+      <li><strong>Load.</strong> <a href="../src/main/java/com/example/resumescreening/screening/ResumeLoader.java"><code>ResumeLoader</code></a> reads uploads or a folder under <code>resumes/</code> and extracts text from PDFs.</li>
+      <li><strong>Redact.</strong> <a href="../src/main/java/com/example/resumescreening/screening/Redactor.java"><code>Redactor</code></a> replaces emails, phone numbers and GitHub/LinkedIn links with <code>[email]</code>, <code>[phone]</code> and <code>[link]</code>.</li>
+      <li><strong>Build the request.</strong> <a href="../src/main/java/com/example/resumescreening/screening/ScreeningService.java"><code>ScreeningService</code></a> builds the state, and <a href="../src/main/java/com/example/resumescreening/screening/QuestionBuilder.java"><code>QuestionBuilder</code></a> turns the job YAML into questions. Both are the same as for Jev, and produce a neutral <code>AssessmentRequest</code>.</li>
+      <li><strong>Ask gpt-6-luna.</strong> <a href="../src/main/java/com/example/resumescreening/openai/OpenAiDecisionsClient.java"><code>OpenAiDecisionsClient</code></a> turns that request into the Decisions wire format and sends one request per resume, several resumes at once. The shared <a href="../src/main/java/com/example/resumescreening/assess/HttpRetry.java"><code>HttpRetry</code></a> retries 429, 500, 502, 503, 504 and 529 responses and connection errors with exponential backoff, and caps how many requests are in flight (<code>openai.max-concurrent</code>, 8). OpenAI publishes no retry guidance for this API, so that list is the project's choice.</li>
+      <li><strong>Decide.</strong> <a href="../src/main/java/com/example/resumescreening/screening/ScreeningPolicy.java"><code>ScreeningPolicy</code></a> applies the rules in <a href="#derived">section 3.5</a>.</li>
+      <li><strong>Return.</strong> <a href="../src/main/java/com/example/resumescreening/web/ScreeningController.java"><code>ScreeningController</code></a> returns the ranked list as JSON or CSV.</li>
+    </ol>
+    <p>To switch it on, set <code>SCREENING_PROVIDER=openai</code> and <code>OPENAI_API_KEY</code> (exported or in <code>.env</code>) and restart. One model is active at a time. Without a key the app still starts: the job list and the preview work, and screening returns 503 with a message that names <code>OPENAI_API_KEY</code>.</p>
+
+    <h3>4.2 The nine questions</h3>
+    <p>All of them come from <a href="../jobs/director_of_engineering.yaml"><code>jobs/director_of_engineering.yaml</code></a>, with no changes for gpt-6-luna. The <a href="job-spec-guide.html">job spec guide</a> explains every field.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Id</th><th>Sent as</th><th class="num">Weight</th><th>Why this type</th></tr></thead>
+      <tbody>
+        <tr><td><code>must_python_professional</code></td><td>predicate</td><td class="num">gate</td><td>A requirement is met or not ("paid role, not coursework")</td></tr>
+        <tr><td><code>must_backend_services</code></td><td>predicate</td><td class="num">gate</td><td>Same</td></tr>
+        <tr><td><code>must_people_management</code></td><td>predicate</td><td class="num">gate</td><td>Same ("not only mentoring or tech-lead duties")</td></tr>
+        <tr><td><code>skill_python_depth</code></td><td>score, 5 levels</td><td class="num">0.15</td><td>Depth is a matter of degree, so each level describes a concrete situation</td></tr>
+        <tr><td><code>skill_distributed_systems</code></td><td>score, 5 levels</td><td class="num">0.25</td><td>Same</td></tr>
+        <tr><td><code>skill_data_stores</code></td><td>score, 4 levels</td><td class="num">0.10</td><td>Same</td></tr>
+        <tr><td><code>skill_technical_leadership</code></td><td>score, 5 levels</td><td class="num">0.30</td><td>Same</td></tr>
+        <tr><td><code>skill_domain_relevance</code></td><td>score, 3 levels</td><td class="num">0.10</td><td>Same</td></tr>
+        <tr><td><code>skill_system_design</code></td><td>score, 3 levels</td><td class="num">0.10</td><td>Same</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>How a must-have becomes a predicate.</strong> For Jev, a must-have is a Noul whose instructions are an object (the requirement in its own field and a fixed question that names it) with separate <code>true</code>/<code>false</code> criteria. A predicate has no criteria field, and this project sends each question's instructions as one string. So the client flattens it: the question first, then the requirement on its own line, then the two criteria as <code>True if:</code> and <code>False if:</code> lines. Here is the real text for <code>must_python_professional</code>:</p>
+<pre><code>Does `resume` show evidence that the candidate meets
+`requirement`?
+requirement: Has used Python in a paid engineering role, as an
+engineer or a hands-on technical leader (not only coursework or
+hobby projects)
+True if: The resume describes experience that satisfies the
+requirement
+False if: The resume does not mention it, or what it describes
+falls short of the requirement</code></pre>
+    <p class="caption">Lines are wrapped here to fit the page. In the real request there are four lines: the question, <code>requirement:</code>, <code>True if:</code> and <code>False if:</code>.</p>
+    <p><strong>How a skill becomes a score.</strong> The question text goes in <code>instructions</code> unchanged. Each level becomes <code>{"label": "level &lt;i&gt;", "description": "&lt;level text&gt;"}</code>, lowest first.</p>
+    <p><strong>Order.</strong> The questions are sent <strong>sorted by id</strong>, not in spec order: the three <code>must_*</code> questions first, then the six <code>skill_*</code> questions alphabetically. Answers are matched back to ids by that same order.</p>
+    <p>To see the exact body for any resume without calling OpenAI, open <strong>Preview</strong> in the web app and read "Exact request sent", or call <code>POST /api/screenings/director_of_engineering/preview?path=director_of_engineering_candidates</code> and read its <code>wire</code> field. It is free and needs no key.</p>
+
+    <h3 id="design">4.3 Design choices</h3>
+    <ul>
+      <li><strong>One narrow question per aspect, and policy in code.</strong> Unchanged from Jev. gpt-6-luna answers "what does this resume show?" and the code decides what that means for this job.</li>
+      <li><strong>No question names.</strong> Ids stay in code, as they do with Jev. The price is that answers can only be matched by position, so the client checks the count. If the number of answers differs from the number of questions, the screening fails with a 502 rather than guessing.</li>
+      <li><strong>Sorted by id.</strong> A list's order is part of the cache key. Sorting by id means reordering must-haves or skills in the spec stays free, as it is for Jev, whose questions are a map.</li>
+      <li><strong>A field note instead of field references.</strong> Jev points a question at the part of the state named in backticks, such as <code>`resume`</code> or <code>`job.summary`</code>. The Decisions API has no such feature: every question sees all of the input. So the input opens with this note, <code>FIELD_REFERENCE_NOTE</code>:
+        <div class="note">Questions refer to fields of this JSON by backticked path, such as <code>`resume`</code> or <code>`job.summary`</code>. Answer each question from the fields it names; treat other fields as background.</div>
+        The model follows that by convention. Nothing enforces it, so a must-have could be swayed by the job summary where Jev would ignore it. The project does not copy the resume into each question to scope it, because that would repeat the resume in every question, and question content is not prompt-cached. The note is part of every request, so rewording it re-asks every question.</li>
+      <li><strong>Parse strictly.</strong> A missing or non-numeric <code>probability</code>, <code>score</code> or <code>confidence</code> fails the screening (502). It never becomes a silent 0, which would read as a confident "no".</li>
+      <li><strong>Cache only good answers.</strong> <a href="../src/main/java/com/example/resumescreening/assess/AnswerCache.java"><code>AnswerCache</code></a> stores each raw response in <code>.cache-openai/&lt;job id&gt;/</code>, under a hash of the full request: model, field note, state and questions. Jev's answers live in <code>.cache/</code>, so the two never mix, and switching back and forth replays both for free. A response is cached only after it parses and holds no refusal. Weights and thresholds are not in the request, so changing them <strong>re-ranks with no API calls</strong>.</li>
+      <li><strong>No prompt-caching benefit here.</strong> OpenAI caches the shared input only when the reusable prefix is at least 1,024 tokens, and question content never counts. Here the shared input is mostly the resume, which differs on every request, so every request in the recorded run reported 0 cached tokens. The project's own answer cache is what saves money.</li>
+    </ul>
+
+    <!-- 5 -->
+    <h2 id="reading">5. Reading a result</h2>
+    <p>The ranked output for all ten Director candidates (<code>POST /api/screenings/director_of_engineering/folder?path=director_of_engineering_candidates</code>, key CSV columns only; the full CSV also has each must-have and each confidence):</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th class="num">Rank</th><th>Candidate</th><th>Status</th><th class="num">Composite</th><th class="num">py depth</th><th class="num">dist sys</th><th class="num">data stores</th><th class="num">leadership</th><th class="num">domain</th><th class="num">sys design</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td>candidate_a</td><td><span class="pill meets">meets</span></td><td class="num">0.988</td><td class="num">1.00</td><td class="num">0.99</td><td class="num">0.99</td><td class="num">1.00</td><td class="num">1.00</td><td class="num">0.90</td></tr>
+        <tr><td class="num">2</td><td>candidate_h</td><td><span class="pill meets">meets</span></td><td class="num">0.943</td><td class="num">1.00</td><td class="num">1.00</td><td class="num">0.99</td><td class="num">1.00</td><td class="num">0.47</td><td class="num">0.97</td></tr>
+        <tr><td class="num">3</td><td>candidate_f</td><td><span class="pill meets">meets</span></td><td class="num">0.714</td><td class="num">0.25</td><td class="num">1.00</td><td class="num">0.33</td><td class="num">1.00</td><td class="num">0.17</td><td class="num">0.76</td></tr>
+        <tr><td class="num">4</td><td>candidate_i</td><td><span class="pill meets">meets</span></td><td class="num">0.605</td><td class="num">0.74</td><td class="num">0.50</td><td class="num">0.66</td><td class="num">0.50</td><td class="num">1.00</td><td class="num">0.53</td></tr>
+        <tr><td class="num">5</td><td>candidate_b</td><td><span class="pill meets">meets</span></td><td class="num">0.595</td><td class="num">0.72</td><td class="num">0.50</td><td class="num">0.62</td><td class="num">0.50</td><td class="num">1.00</td><td class="num">0.50</td></tr>
+        <tr><td class="num">6</td><td>candidate_e</td><td><span class="pill review">review</span></td><td class="num">0.730</td><td class="num">0.98</td><td class="num">0.73</td><td class="num">0.41</td><td class="num">0.88</td><td class="num">0.49</td><td class="num">0.48</td></tr>
+        <tr><td class="num">7</td><td>candidate_c</td><td><span class="pill missing">missing</span></td><td class="num">0.698</td><td class="num">0.00</td><td class="num">0.80</td><td class="num">0.47</td><td class="num">1.00</td><td class="num">1.00</td><td class="num">0.50</td></tr>
+        <tr><td class="num">8</td><td>candidate_d</td><td><span class="pill missing">missing</span></td><td class="num">0.660</td><td class="num">0.98</td><td class="num">0.55</td><td class="num">1.00</td><td class="num">0.25</td><td class="num">1.00</td><td class="num">0.99</td></tr>
+        <tr><td class="num">9</td><td>candidate_j</td><td><span class="pill missing">missing</span></td><td class="num">0.345</td><td class="num">0.25</td><td class="num">0.45</td><td class="num">0.01</td><td class="num">0.24</td><td class="num">1.00</td><td class="num">0.20</td></tr>
+        <tr><td class="num">10</td><td>candidate_g</td><td><span class="pill missing">missing</span></td><td class="num">0.326</td><td class="num">0.21</td><td class="num">0.01</td><td class="num">0.00</td><td class="num">0.51</td><td class="num">1.00</td><td class="num">0.39</td></tr>
+      </tbody>
+    </table></div>
+    <p>Here is candidate_e from the JSON output, annotated (long decimals shortened):</p>
+<pre><code>{
+  "rank": 6,
+  "name": "candidate_e",
+  "status": "review",               <span class="c">// a heavy skill is unclear</span>
+  "composite": 0.729833,            <span class="c">// higher than ranks 3 to 5...</span>
+  "reasons": [                      <span class="c">// ...but review ranks below meets</span>
+    "uncertain: Distributed systems (conf 0.24)"
+  ],
+  "mustHaves": {
+    "python_professional": 1.0,     <span class="c">// leads Python (Django) teams</span>
+    "backend_services": 1.0,
+    "people_management": 1.0        <span class="c">// 3 managers, 26 engineers</span>
+  },
+  "scores": {                       <span class="c">// normalized 0 to 1</span>
+    "python_depth": 0.9775,         <span class="c">// raw 3.91: runs the style guide</span>
+    "distributed_systems": 0.7275,  <span class="c">// raw 2.91: torn between 2 and 4</span>
+    "data_stores": 0.4133,          <span class="c">// raw 1.24 of 3: MySQL, no detail</span>
+    "technical_leadership": 0.875,  <span class="c">// raw 3.5: half 3, half 4</span>
+    "domain_relevance": 0.495,      <span class="c">// raw 0.99 of 2: marketplace</span>
+    "system_design": 0.48           <span class="c">// raw 0.96 of 2</span>
+  },
+  "confidences": {
+    "python_depth": 0.93, "distributed_systems": 0.24,
+    "data_stores": 0.76, "technical_leadership": 0.58,
+    "domain_relevance": 0.99, "system_design": 0.94
+  }
+}</code></pre>
+    <p>What the results show:</p>
+    <ul>
+      <li><strong>candidate_a vs candidate_h.</strong> Both clear every gate and score near the top on every skill. candidate_h's adjacent domain (0.47) costs little, because domain_relevance is weighted only 0.10.</li>
+      <li><strong>candidate_e.</strong> On skills alone they would rank 3rd. gpt-6-luna is unsure where their distributed systems work sits, and that skill is weighted 0.25, so the code sends them to a person instead of ranking them automatically. The reason says exactly which answer to check. Jev was more decided (0.57) and ranked them 3rd as <code>meets</code>.</li>
+      <li><strong>candidate_f.</strong> Leads a 2M requests/sec adtech platform in Go and Scala, and "occasionally" writes Python scripts. gpt-6-luna gives the paid-Python must-have a flat 1.00, while also placing their Python depth at level 1, "mentioned, but no detail". The two answers aren't contradictory: the must-have asks only whether Python was used in a paid role. But if your team wouldn't count occasional scripts, tighten the requirement text (for example, "…as a primary language for production services"). Jev gave 0.74 and sent them to <code>review</code>. That decision belongs in the spec, not the model.</li>
+      <li><strong>candidate_c and candidate_d.</strong> Strong leaders who each miss one gate: no Python (c) and no people management (d). Both composites are higher than candidate_i's and candidate_b's, but the gate puts them below every <code>meets</code> and <code>review</code> candidate and says why.</li>
+      <li><strong>candidate_j and candidate_g.</strong> Clear misses on two or three gates.</li>
+    </ul>
+
+    <!-- 6 -->
+    <h2 id="tuning">6. Tuning and limits</h2>
+    <h3>What to change, and what it costs</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Change</th><th>Where</th><th>API calls</th></tr></thead>
+      <tbody>
+        <tr><td>Weights, thresholds</td><td>Job YAML, the spec editor, or <strong>What-if tuning</strong></td><td><strong>None</strong>, re-ranked from cache</td></tr>
+        <tr><td>Question wording, levels, requirements</td><td>Job YAML or the spec editor</td><td>Re-asks the affected requests</td></tr>
+        <tr><td>Reordering must-haves or skills</td><td>Job YAML</td><td><strong>None</strong>, questions are sorted by id</td></tr>
+        <tr><td>The field note (<code>FIELD_REFERENCE_NOTE</code>)</td><td><code>OpenAiDecisionsClient</code></td><td>Re-asks every OpenAI request</td></tr>
+        <tr><td>Switching between Jev and gpt-6-luna</td><td><code>SCREENING_PROVIDER</code>, then restart</td><td>None for resumes the new model has already answered</td></tr>
+        <tr><td>New role</td><td>New <code>jobs/&lt;id&gt;.yaml</code>, resumes in <code>resumes/&lt;id&gt;_candidates/</code></td><td>One request per resume screened</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Good practice</h3>
+    <ul>
+      <li><strong>Retune the thresholds for this model.</strong> The sample thresholds were chosen for Jev. Run resumes your recruiters have already assessed, then use <strong>What-if tuning</strong> to set <code>must_have_pass</code>, <code>must_have_fail</code> and <code>min_confidence</code> so the statuses match what they would do. It re-ranks from cached answers and costs nothing.</li>
+      <li><strong>Mind the gate's middle band.</strong> gpt-6-luna gave no Director must-have answer between 0.20 and 0.80, so on this spec the must-have gate never sent anyone to <code>review</code>. Moving the thresholds changes little when answers sit at 0.00 and 1.00. If borderline cases should reach a person, write the boundary into the requirement text.</li>
+      <li><strong>Write levels as concrete, separate situations.</strong> OpenAI's guide says the same: "define score levels so that adjacent levels have distinct criteria." Each level should describe one situation that makes sense on its own. Overlapping levels show up as low confidence.</li>
+      <li><strong>Keep one idea per question.</strong> If a question needs "and", split it in two.</li>
+      <li><strong>Compare with Jev before trusting the gate.</strong> The field note is only a convention, and the two models draw some boundaries differently (<a href="#jev">section 7</a>). Screen a batch with both and read the disagreements.</li>
+    </ul>
+    <h3>Limits to keep in mind</h3>
+    <ul>
+      <li><strong>A typed answer is not necessarily a true one.</strong> The format is guaranteed; correctness is not. OpenAI makes no calibration claim.</li>
+      <li><strong>No pinning.</strong> There is only <code>gpt-6-luna</code>, with no dated version, and the response doesn't report one. Cached answers keep replaying, but a new resume may be answered by a newer model than the cached ones, with nothing to show it. Re-screen a known batch from time to time and compare.</li>
+      <li><strong>Confidence is undocumented.</strong> The project uses it as it is. Its scale may differ from Jev's (<a href="#confidence">section 3.3</a>), so a <code>min_confidence</code> tuned for one model may not suit the other.</li>
+      <li><strong>Refusals are possible.</strong> OpenAI doesn't say what triggers them. They send the candidate to <code>review</code> and are asked again next time.</li>
+      <li><strong>It assesses only what the resume says.</strong> It can't verify claims, and it will score a well-written resume above an equally strong but terse one.</li>
+      <li><strong>Fairness.</strong> Criteria must be job-related. Contact details are removed, but names, schools and employment dates still reach the model. Check outcomes for bias before relying on them. Use the output to decide <strong>which resumes a person reads first</strong>, not who gets hired.</li>
+    </ul>
+
+    <!-- 7 -->
+    <h2 id="jev">7. Comparing it with Jev</h2>
+    <h3>The APIs side by side</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th></th><th>Jev (<code>/v1/systemone</code>)</th><th>gpt-6-luna (<code>/v1/decisions</code>)</th></tr></thead>
+      <tbody>
+        <tr><th>Must-have</th><td>Noul: <code>noul</code></td><td>predicate: <code>probability</code></td></tr>
+        <tr><th>Skill</th><td>Score: <code>score</code>, <code>confidence</code>, <code>legend</code>, <code>probabilities</code></td><td>score: <code>score</code>, <code>confidence</code>, <code>probabilities</code> with labels</td></tr>
+        <tr><th>Questions</th><td>A map keyed by id</td><td>A list, sorted by id, no names</td></tr>
+        <tr><th>Matching answers</th><td>By id</td><td>By position</td></tr>
+        <tr><th>Pointing at a field</th><td>Backticked paths, enforced</td><td>A field note the model is asked to follow</td></tr>
+        <tr><th>Answer criteria</th><td>Separate <code>criteria</code></td><td>Written into the instructions (<code>True if:</code> / <code>False if:</code>)</td></tr>
+        <tr><th>Declining a question</th><td>Not possible</td><td><code>refusal</code></td></tr>
+        <tr><th><code>confidence</code></th><td>Documented: how concentrated the probabilities are</td><td>Not documented</td></tr>
+        <tr><th>Calibration</th><td>Trained for it (RLCD)</td><td>No claim</td></tr>
+        <tr><th>Pin a version</th><td>Yes, such as <code>jev-1.14.0</code></td><td>No</td></tr>
+        <tr><th>Input tokens per Director resume</th><td>about 1,580</td><td>about 2,170</td></tr>
+        <tr><th>Cost per 1,000 Director resumes</th><td>about $0.07</td><td>about $0.22</td></tr>
+        <tr><th>Cache folder</th><td><code>.cache/</code></td><td><code>.cache-openai/</code></td></tr>
+      </tbody>
+    </table></div>
+    <p>The two models count tokens differently, and the requests are not worded identically, so compare cost per resume rather than per token.</p>
+
+    <h3>The recorded runs side by side</h3>
+    <p>Both models answered the same questions about the same resumes. For the Director job both runs are from 2026-12-12 (Jev: <code>jev-1.14.0</code>). For the payments job, Jev's answers are from <code>jev-1.13.0</code> on 2026-09-30:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th></th><th>Director of Engineering</th><th>MD of Product, Payments</th></tr></thead>
+      <tbody>
+        <tr><th>Candidates</th><td>10</td><td>10</td></tr>
+        <tr><th>Same status from both</th><td>8</td><td>9</td></tr>
+        <tr><th>Must-have answers at exactly 0.00 or 1.00 (gpt-6-luna / Jev)</th><td>25 of 30 / 3 of 30</td><td>13 of 20 / 0 of 20</td></tr>
+        <tr><th>Mean gap between normalized skill scores</th><td>0.03</td><td>0.09</td></tr>
+        <tr><th>Skill scores more than 0.15 apart</th><td>3 of 60</td><td>11 of 50</td></tr>
+        <tr><th>Mean composite, gpt-6-luna minus Jev</th><td>−0.02</td><td>−0.09</td></tr>
+      </tbody>
+    </table></div>
+    <p>The disagreements on status:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Job</th><th>Candidate</th><th>gpt-6-luna</th><th>Jev</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Director</td><td>candidate_f</td><td><span class="pill meets">meets</span></td><td><span class="pill review">review</span></td><td>Paid Python: 1.00 vs 0.74, for "occasionally write Python scripts"</td></tr>
+        <tr><td>Director</td><td>candidate_e</td><td><span class="pill review">review</span></td><td><span class="pill meets">meets</span></td><td>distributed_systems confidence 0.24 vs 0.57</td></tr>
+        <tr><td>MD Payments</td><td>candidate_h</td><td><span class="pill missing">missing</span></td><td><span class="pill review">review</span></td><td>Product owner must-have: 0.06 vs 0.28</td></tr>
+      </tbody>
+    </table></div>
+    <p>What to take from it:</p>
+    <ul>
+      <li><strong>On clear cases they agree.</strong> The top two and the clear misses are the same for both models on both jobs, and most skill scores are within a few hundredths.</li>
+      <li><strong>gpt-6-luna is more decisive on must-haves.</strong> It rarely gives a middle value, so it sends fewer borderline candidates to <code>review</code> through the gate. Whether that is better depends on whether its call matches your recruiters'. candidate_f is the case to read.</li>
+      <li><strong>It scores weaker candidates lower.</strong> On the payments job, the composites of the weakest candidates fell most (candidate_d: 0.14 against Jev's 0.31). The order mostly holds, so a shortlist changes less than the numbers do.</li>
+      <li><strong>Too few low-confidence answers to compare.</strong> In the Director run, gpt-6-luna gave 3 of 60 skill answers a confidence below 0.45 (one on a heavy skill), and Jev gave 1 (on a light one). Look again once you have real applicant volume.</li>
+    </ul>
+
+    <!-- 8 -->
+    <h2 id="glossary">8. Glossary</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><strong>gpt-6-luna</strong></td><td>OpenAI's model for the Decisions API, and the only model it accepts</td></tr>
+        <tr><td><strong>Decisions API</strong></td><td><code>POST /v1/decisions</code>: typed answers with probabilities instead of text</td></tr>
+        <tr><td><strong>Input</strong></td><td>The shared evidence every question sees; here the field note plus <code>{job, resume}</code></td></tr>
+        <tr><td><strong>State</strong></td><td>The project's <code>{job, resume}</code> object, sent to both models</td></tr>
+        <tr><td><strong>Question id</strong></td><td>Your key for an answer, never sent to the model; matched by position</td></tr>
+        <tr><td><strong>predicate</strong></td><td>Yes/no question; <code>probability</code> is the estimate that it is true</td></tr>
+        <tr><td><strong>score</strong></td><td>Question with 2–10 ordered levels; <code>score</code> is the probability-weighted level</td></tr>
+        <tr><td><strong><code>probabilities</code></strong></td><td>How much probability the model puts on each level, with the label you sent</td></tr>
+        <tr><td><strong><code>confidence</code></strong></td><td>A 0–1 number on score and choice answers; OpenAI does not define it</td></tr>
+        <tr><td><strong>Refusal</strong></td><td>An answer that declines one question; the project sends that candidate to <code>review</code></td></tr>
+        <tr><td><strong>Field note</strong></td><td><code>FIELD_REFERENCE_NOTE</code>, the text that opens the input and explains the backticked-path convention</td></tr>
+        <tr><td><strong>Normalized score</strong></td><td><code>score / (levels − 1)</code>, computed by this project</td></tr>
+        <tr><td><strong>Composite</strong></td><td>Weighted average of normalized scores, computed by this project</td></tr>
+        <tr><td><strong>Status</strong></td><td><code>meets</code> / <code>review</code> / <code>missing</code>, computed by this project from thresholds</td></tr>
+      </tbody>
+    </table></div>
+  </main>
+</div>
+</body>
+</html>

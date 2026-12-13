@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, baseName, resumeFileUrl, type ResumeContent, type Source } from '../api'
 import { sourceKey } from '../format'
+import { useModelName } from '../model'
 import { ErrorBox } from './ErrorBox'
 
 /**
@@ -8,6 +9,7 @@ import { ErrorBox } from './ErrorBox'
  * uploaded ones are re-read from the File still held in memory for this run.
  */
 export function ResumeView({ source, name }: { source: Source; name: string }) {
+  const model = useModelName()
   const folderPath = source.kind === 'folder' ? source.path : null
   const upload = source.kind === 'upload' ? source.files.find((f) => baseName(f.name) === name) : undefined
 
@@ -38,7 +40,7 @@ export function ResumeView({ source, name }: { source: Source; name: string }) {
   return (
     <div className="resume-view">
       <p className="muted small">
-        Shown with contact details. Jev receives this without them; see <em>What was sent to Jev</em>.
+        Shown with contact details. {model} receives this without them; see <em>What was sent to {model}</em>.
       </p>
       {folderPath !== null && resume.data.format === 'pdf' && (
         <p className="small">

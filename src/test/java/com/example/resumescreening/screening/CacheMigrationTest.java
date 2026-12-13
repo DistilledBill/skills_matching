@@ -9,8 +9,9 @@ import java.util.Map;
 import com.example.resumescreening.TestAnswers;
 import com.example.resumescreening.job.JobSpec;
 import com.example.resumescreening.job.JobSpecRepository;
-import com.example.resumescreening.typesafe.AnswerCache;
-import com.example.resumescreening.typesafe.TypeSafeClient;
+import com.example.resumescreening.assess.AnswerCache;
+import com.example.resumescreening.assess.Assessor;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,14 +49,19 @@ class CacheMigrationTest {
 	ResumeLoader loader;
 
 	@MockitoBean
-	TypeSafeClient client;
+	Assessor client;
+
+	@BeforeEach
+	void stubAssessor() {
+		TestAnswers.stub(client);
+	}
 
 	@Test
 	void movesMatchingAnswersIntoTheirJobFolderAndDeletesTheRest() throws IOException {
 		JobSpec job = jobs.get(TestAnswers.JOB_ID);
 		ResumeDocument candidateA = loader.fromFolder(TestAnswers.RESUMES_FOLDER).getFirst();
-		String matched = cache.key(screening.request(job, candidateA));
-		String unmatched = cache.key(screening.request(job, new ResumeDocument("upload", "An uploaded resume")));
+		String matched = screening.cacheKey(job, candidateA);
+		String unmatched = screening.cacheKey(job, new ResumeDocument("upload", "An uploaded resume"));
 		Files.writeString(CACHE_DIR.resolve(matched + ".json"), "{\"answer\":\"a\"}");
 		Files.writeString(CACHE_DIR.resolve(unmatched + ".json"), "{}");
 

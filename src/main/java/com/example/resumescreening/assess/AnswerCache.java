@@ -1,4 +1,4 @@
-package com.example.resumescreening.typesafe;
+package com.example.resumescreening.assess;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -14,19 +14,15 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import com.example.resumescreening.config.TypeSafeProperties;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
-import org.springframework.stereotype.Component;
-
 /**
- * File cache of raw System One responses, one folder per job ({@code <cache-dir>/<jobId>/<key>.json}), keyed
+ * File cache of raw assessment responses (one cache per provider), one folder per job ({@code <cache-dir>/<jobId>/<key>.json}), keyed
  * by a hash of the full request (model, state, and questions). Weights and thresholds are not part of the
  * request, so changing them re-ranks from cache; changing a question re-asks. Keeping each job in its own
  * folder is what lets {@link #clear} remove everything cached for one job.
  */
-@Component
 public class AnswerCache {
 
 	private static final Pattern JOB_ID = Pattern.compile("[A-Za-z0-9_-]+");
@@ -35,12 +31,13 @@ public class AnswerCache {
 
 	private final JsonMapper canonical;
 
-	public AnswerCache(TypeSafeProperties props, JsonMapper mapper) {
-		this.dir = props.cacheDir();
+	/** @param root the active provider's cache folder; each job gets a folder inside it */
+	public AnswerCache(Path root, JsonMapper mapper) {
+		this.dir = root;
 		this.canonical = mapper.rebuild().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build();
 	}
 
-	public String key(SystemOneRequest request) {
+	public String key(Object request) {
 		// Round-trip through plain maps so every level of the JSON is key-sorted.
 		byte[] json = canonical.writeValueAsBytes(canonical.convertValue(request, Object.class));
 		try {

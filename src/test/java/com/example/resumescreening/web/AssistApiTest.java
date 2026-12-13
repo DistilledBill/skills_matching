@@ -4,7 +4,7 @@ import com.example.resumescreening.TestAnswers;
 import com.example.resumescreening.assist.AssistUnavailableException;
 import com.example.resumescreening.assist.ClaudeClient;
 import com.example.resumescreening.job.JobSpec;
-import com.example.resumescreening.typesafe.TypeSafeClient;
+import com.example.resumescreening.assess.Assessor;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +39,7 @@ class AssistApiTest {
 	ClaudeClient claude;
 
 	@MockitoBean
-	TypeSafeClient typeSafe;
+	Assessor typeSafe;
 
 	private final JobSpec job = TestAnswers.sampleJob();
 

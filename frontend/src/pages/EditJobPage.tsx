@@ -16,6 +16,7 @@ import { ClearCache } from '../components/ClearCache'
 import { ErrorBox } from '../components/ErrorBox'
 import { Suggest } from '../components/Suggest'
 import { WeightTotal } from '../components/WhatIfPanel'
+import { useModelName } from '../model'
 import { HEAVY_WEIGHT, type Policy } from '../policy'
 import { changeCost, specToYaml, suggestId, validateSpec, type ChangeCost } from '../spec'
 
@@ -56,6 +57,7 @@ function withoutVersion(job: VersionedJobSpec): JobSpec {
 function Editor({ saved: initial }: { saved: VersionedJobSpec | null }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const model = useModelName()
   const state = (useLocation().state ?? {}) as EditState
 
   // `saved` is what's on disk (null for a new job); `draft` is the form.
@@ -184,7 +186,7 @@ function Editor({ saved: initial }: { saved: VersionedJobSpec | null }) {
             </Field>
             <Field
               label="Summary"
-              hint="Context for Jev. Only questions that name `job.summary` use it."
+              hint={`Context for ${model}. Only questions that name \`job.summary\` use it.`}
               errors={showErrors ? errorsAt('summary') : []}
             >
               <AutoGrowTextarea value={draft.summary} onChange={(summary) => set({ summary })} />
@@ -415,7 +417,7 @@ function Editor({ saved: initial }: { saved: VersionedJobSpec | null }) {
             {confirming && cost.kind === 'paid' ? (
               <div className="confirm" role="alertdialog" aria-labelledby="paid-save">
                 <p id="paid-save">
-                  <strong>This save changes what Jev is asked</strong> ({cost.changed.join(', ')}). The next screening
+                  <strong>This save changes what {model} is asked</strong> ({cost.changed.join(', ')}). The next screening
                   asks every resume again{resumeCount ? `, about ${resumeCount} calls for ${draft.id}_candidates` : ''}.
                 </p>
                 <div className="actions">
@@ -616,9 +618,10 @@ function NewSkillFromDescription({
 }
 
 function CostNote({ cost, jobId, resumeCount }: { cost: ChangeCost; jobId: string; resumeCount?: number }) {
+  const model = useModelName()
   switch (cost.kind) {
     case 'new':
-      return <p className="small">New job: each resume you screen against it makes one call to Jev.</p>
+      return <p className="small">New job: each resume you screen against it makes one call to {model}.</p>
     case 'none':
       return <p className="small muted">No changes yet.</p>
     case 'free':
@@ -631,7 +634,7 @@ function CostNote({ cost, jobId, resumeCount }: { cost: ChangeCost; jobId: strin
       return (
         <p className="small cost-paid">
           <strong>Paid:</strong> {cost.changed.join(', ')}. Every resume is asked again
-          {resumeCount ? `: about ${resumeCount} calls to Jev for ${jobId}_candidates` : ''}.
+          {resumeCount ? `: about ${resumeCount} calls to ${model} for ${jobId}_candidates` : ''}.
         </p>
       )
   }

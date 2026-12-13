@@ -7,6 +7,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.example.resumescreening.assess.AnswerCache;
+import com.example.resumescreening.assess.Answer;
+import com.example.resumescreening.assess.Assessment;
+import com.example.resumescreening.assess.AssessmentException;
+import com.example.resumescreening.assess.AssessmentRequest;
+import com.example.resumescreening.assess.MissingApiKeyException;
+import com.example.resumescreening.assess.Question;
 import com.example.resumescreening.config.TypeSafeProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -70,17 +77,17 @@ class TypeSafeClientTest {
 				2, 3, Duration.ofMillis(1), Duration.ofSeconds(5), cacheDir);
 		RestClient.Builder builder = RestClient.builder();
 		server = MockRestServiceServer.bindTo(builder).build();
-		return new TypeSafeClient(builder, props, mapper, new AnswerCache(props, mapper));
+		return new TypeSafeClient(builder, props, mapper, new AnswerCache(cacheDir, mapper));
 	}
 
-	private static SystemOneRequest request(String resume) {
+	private static AssessmentRequest request(String resume) {
 		Map<String, Question> questions = new LinkedHashMap<>();
 		questions.put("must_python", new Question.Noul(
 				Map.of("requirement", "Has used Python professionally", "question",
 						"Does `resume` show evidence that the candidate meets `requirement`?"),
 				new Question.NoulCriteria("yes means", "no means")));
 		questions.put("skill_depth", new Question.Score("How deep?", List.of("none", "some", "regular", "deep")));
-		return new SystemOneRequest(Map.of("resume", resume), "jev-latest", questions);
+		return new AssessmentRequest(Map.of("resume", resume), questions);
 	}
 
 	@Test
@@ -111,7 +118,7 @@ class TypeSafeClientTest {
 					""", JsonCompareMode.STRICT))
 			.andRespond(withSuccess(RESPONSE, MediaType.APPLICATION_JSON));
 
-		SystemOneResponse response = client.evaluate(JOB, request("Python dev"));
+		Assessment response = client.evaluate(JOB, request("Python dev"));
 
 		server.verify();
 		assertThat(response.noul("must_python").noul()).isEqualTo(0.93);
@@ -134,7 +141,7 @@ class TypeSafeClientTest {
 					 "usage": {"input_tokens": 1, "output_tokens": 1}}
 					""", MediaType.APPLICATION_JSON));
 
-		client.evaluate(JOB, new SystemOneRequest("s", "jev-latest", Map.of("q", new Question.Noul("Is it?", null))));
+		client.evaluate(JOB, new AssessmentRequest("s", Map.of("q", new Question.Noul("Is it?", null))));
 
 		server.verify();
 	}
@@ -145,7 +152,7 @@ class TypeSafeClientTest {
 		server.expect(requestTo(URL)).andRespond(withStatus(HttpStatusCode.valueOf(529)));
 		server.expect(requestTo(URL)).andRespond(withSuccess(RESPONSE, MediaType.APPLICATION_JSON));
 
-		SystemOneResponse response = client.evaluate(JOB, request("retry me"));
+		Assessment response = client.evaluate(JOB, request("retry me"));
 
 		server.verify();
 		assertThat(response.noul("must_python").noul()).isEqualTo(0.93);
@@ -158,7 +165,7 @@ class TypeSafeClientTest {
 		}
 
 		assertThatThrownBy(() -> client.evaluate(JOB, request("always limited")))
-			.isInstanceOfSatisfying(TypeSafeException.class, ex -> assertThat(ex.status()).isEqualTo(429));
+			.isInstanceOfSatisfying(AssessmentException.class, ex -> assertThat(ex.status()).isEqualTo(429));
 		server.verify();
 	}
 
@@ -168,7 +175,7 @@ class TypeSafeClientTest {
 			.andRespond(withStatus(HttpStatus.UNPROCESSABLE_CONTENT).body("{\"detail\":\"bad question\"}"));
 
 		assertThatThrownBy(() -> client.evaluate(JOB, request("bad")))
-			.isInstanceOf(TypeSafeException.class)
+			.isInstanceOf(AssessmentException.class)
 			.hasMessageContaining("422")
 			.hasMessageContaining("bad question");
 		server.verify();
@@ -178,8 +185,8 @@ class TypeSafeClientTest {
 	void secondIdenticalRequestIsServedFromCache() {
 		server.expect(requestTo(URL)).andRespond(withSuccess(RESPONSE, MediaType.APPLICATION_JSON));
 
-		SystemOneResponse first = client.evaluate(JOB, request("cached"));
-		SystemOneResponse second = client(" ").evaluate(JOB, request("cached")); // no key, no server expectations
+		Assessment first = client.evaluate(JOB, request("cached"));
+		Assessment second = client(" ").evaluate(JOB, request("cached")); // no key, no server expectations
 
 		assertThat(second).isEqualTo(first);
 	}
@@ -194,8 +201,7 @@ class TypeSafeClientTest {
 
 	@Test
 	void cacheKeyIgnoresMapOrdering() {
-		AnswerCache cache = new AnswerCache(new TypeSafeProperties(null, null, null, 1, 1, null, null, cacheDir),
-				mapper);
+		AnswerCache cache = new AnswerCache(cacheDir, mapper);
 		Map<String, Object> ab = new LinkedHashMap<>();
 		ab.put("a", 1);
 		ab.put("b", 2);
@@ -205,6 +211,18 @@ class TypeSafeClientTest {
 
 		assertThat(cache.key(new SystemOneRequest(ab, "m", Map.of())))
 			.isEqualTo(cache.key(new SystemOneRequest(ba, "m", Map.of())));
+	}
+
+	/**
+	 * Pins the cache key of a fixed request. If this fails, every answer cached under {@code .cache/} would be
+	 * orphaned and re-asked (and paid for), so a change that moves the key is a bug.
+	 */
+	@Test
+	void cacheKeyUnchanged() {
+		AnswerCache cache = new AnswerCache(cacheDir, mapper);
+
+		assertThat(cache.key(client.wireRequest(request("Pinned resume text"))))
+			.isEqualTo("15b8393145ffb0b41ab661aa11aa15a96de5b24f22da0af9128319f2844624fd");
 	}
 
 }

@@ -6,6 +6,7 @@ import { ClearCache } from '../components/ClearCache'
 import { ErrorBox } from '../components/ErrorBox'
 import { PreviewPanel } from '../components/PreviewPanel'
 import { sourceKey } from '../format'
+import { useModelName } from '../model'
 import { useResults } from '../results'
 
 const ACCEPTED = ['.txt', '.md', '.pdf']
@@ -13,6 +14,7 @@ const ACCEPTED = ['.txt', '.md', '.pdf']
 export function ScreenPage() {
   const { jobId = '' } = useParams()
   const navigate = useNavigate()
+  const model = useModelName()
   const results = useResults()
 
   const jobs = useQuery({ queryKey: ['jobs'], queryFn: api.jobs })
@@ -132,7 +134,7 @@ export function ScreenPage() {
         {cache.data && (
           <p className="muted" aria-live="polite">
             {cache.data.total} resume{cache.data.total === 1 ? '' : 's'}: {cache.data.cached} already cached
-            {uncached > 0 ? `, ${uncached} will call Jev.` : ', so this run makes no API calls.'}
+            {uncached > 0 ? `, ${uncached} will call ${model}.` : ', so this run makes no API calls.'}
           </p>
         )}
         <ErrorBox error={cache.error ?? folderFiles.error} />
@@ -143,7 +145,7 @@ export function ScreenPage() {
             {run.isPending ? 'Screening…' : 'Run screening'}
           </button>
           <button className="button button-secondary" disabled={!source} onClick={() => setShowPreview((v) => !v)}>
-            {showPreview ? 'Hide preview' : 'Preview what Jev sees'}
+            {showPreview ? 'Hide preview' : `Preview what ${model} sees`}
           </button>
         </div>
         <ErrorBox error={run.error} />

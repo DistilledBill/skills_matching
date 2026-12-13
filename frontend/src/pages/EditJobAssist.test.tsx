@@ -19,6 +19,7 @@ function serve(enabled: boolean, assist: (url: string, body: Record<string, unkn
     vi.fn(async (url: string, init?: RequestInit) => {
       const ok = (data: unknown) => new Response(JSON.stringify(data), { status: 200 })
       if (url === '/api/jobs') return ok([job])
+      if (url === '/api/screenings/model') return ok({ provider: 'typesafe', model: 'jev-latest', enabled: true })
       if (url === '/api/resume-folders') return ok([])
       if (url === '/api/assist') return ok({ enabled, model: 'claude-sonnet-5' })
       if (url.startsWith('/api/assist/')) {

@@ -96,6 +96,67 @@ describe('decide', () => {
   })
 })
 
+// Refusals (OpenAI can decline a question): the same cases as ScreeningPolicyTest.java.
+describe('declined answers', () => {
+  it('a declined must-have goes to review with only the declined reason', () => {
+    const c = strong()
+    c.mustHaves.python_professional = null
+    const result = decideWith(c)
+    expect(result.status).toBe('review')
+    expect(result.reasons).toEqual(['declined: Python professional'])
+    expect(result.composite).toBeCloseTo(1, 9)
+  })
+
+  it('a declined skill adds 0 to the composite but keeps its weight in the total', () => {
+    const c = strong()
+    c.scores.python_depth = null
+    c.confidences.python_depth = null
+    const result = decideWith(c)
+    const total = job.skills.reduce((sum, skill) => sum + skill.weight, 0)
+    expect(result.status).toBe('review')
+    expect(result.reasons).toEqual(['declined: Python depth'])
+    expect(result.composite).toBeCloseTo((total - 0.3) / total, 9)
+  })
+
+  it('does not downgrade missing, and lists reasons in must-have then skill order', () => {
+    const c = strong()
+    c.mustHaves.python_professional = 0.05
+    c.mustHaves.backend_services = null
+    c.scores.distributed_systems = null
+    c.confidences.distributed_systems = null
+    const result = decideWith(c)
+    expect(result.status).toBe('missing')
+    expect(result.reasons).toEqual([
+      'not shown: Python professional (0.05)',
+      'declined: Backend services',
+      'declined: Distributed systems',
+    ])
+  })
+
+  it('stays in review with the declined reason when re-decided with other thresholds', () => {
+    const c = strong()
+    c.mustHaves.backend_services = null
+    c.scores.python_depth = null
+    c.confidences.python_depth = null
+    const reported = decideWith(c)
+    const looser = { ...spec, thresholds: { mustHavePass: 0.1, mustHaveFail: 0.05, minConfidence: 0.1 } }
+    const again = decideWith(reported, looser)
+    expect(again.status).toBe('review')
+    expect(again.reasons).toEqual(['declined: Backend services', 'declined: Python depth'])
+    expect(again.mustHaves.backend_services).toBeNull()
+  })
+
+  it('ranks a refusal in review below a candidate who meets, and keeps null in the report', () => {
+    const refused = strong('refused')
+    refused.mustHaves.backend_services = null
+    const ranked = rank(job, [refused, strong('fine')], spec)
+    expect(ranked.map((c) => [c.name, c.status])).toEqual([
+      ['fine', 'meets'],
+      ['refused', 'review'],
+    ])
+  })
+})
+
 describe('rank', () => {
   it('orders by status, then composite', () => {
     const missing = strong('missing')
@@ -155,5 +216,26 @@ describe('samePolicy', () => {
     expect(samePolicy(spec, specPolicy(job))).toBe(true)
     expect(samePolicy(spec, { ...spec, thresholds: { ...spec.thresholds, minConfidence: 0.5 } })).toBe(false)
     expect(samePolicy(spec, { ...spec, weights: { ...spec.weights, python_depth: 0.31 } })).toBe(false)
+  })
+})
+
+// The same two cases as ScreeningPolicyTest.java: a refusal never undoes MISSING, in either order.
+describe('declined answers next to a missing must-have', () => {
+  it('stays missing when the refusal comes after it', () => {
+    const c = strong()
+    c.mustHaves.python_professional = 0.01
+    c.mustHaves.backend_services = null
+    const result = decideWith(c)
+    expect(result.status).toBe('missing')
+    expect(result.reasons).toEqual(['not shown: Python professional (0.01)', 'declined: Backend services'])
+  })
+
+  it('stays missing when the refusal comes before it', () => {
+    const c = strong()
+    c.mustHaves.python_professional = null
+    c.mustHaves.backend_services = 0.01
+    const result = decideWith(c)
+    expect(result.status).toBe('missing')
+    expect(result.reasons).toEqual(['declined: Python professional', 'not shown: Backend services (0.01)'])
   })
 })

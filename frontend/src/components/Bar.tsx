@@ -1,16 +1,18 @@
 /**
  * A 0–1 score as a small horizontal bar with the score centred inside it. When a confidence is given it
- * sits beside the bar, highlighted when it is below the job's min_confidence.
+ * sits beside the bar, highlighted when it is below the job's min_confidence. A `null` value is an answer
+ * the model declined to give, and shows as a dash.
  */
 export function Bar({
   value,
   confidence,
   lowConfidence = false,
 }: {
-  value: number
+  value: number | null
   confidence?: number
   lowConfidence?: boolean
 }) {
+  if (value === null) return <Declined />
   const pct = Math.max(0, Math.min(1, value)) * 100
   return (
     <span className="bar">
@@ -24,6 +26,15 @@ export function Bar({
           {lowConfidence && <span className="visually-hidden"> (low confidence)</span>}
         </span>
       )}
+    </span>
+  )
+}
+
+/** A dash for an answer the model declined to give; the screen-reader text says why it is empty. */
+export function Declined() {
+  return (
+    <span className="declined">
+      —<span className="visually-hidden"> (declined)</span>
     </span>
   )
 }

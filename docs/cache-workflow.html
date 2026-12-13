@@ -26,6 +26,7 @@
     --pkg-screening: #b0368f;
     --pkg-typesafe: #c2410c;
     --pkg-config: #6b7280;
+    --pkg-assess: #0e7490;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -48,6 +49,7 @@
       --pkg-screening: #f07ccf;
       --pkg-typesafe: #fb923c;
       --pkg-config: #9ca3af;
+      --pkg-assess: #22d3ee;
     }
   }
   * { box-sizing: border-box; }
@@ -132,6 +134,7 @@
   .node.pkg-job .stripe { fill: var(--pkg-job); }
   .node.pkg-screening .stripe { fill: var(--pkg-screening); }
   .node.pkg-typesafe .stripe { fill: var(--pkg-typesafe); }
+  .node.pkg-assess .stripe { fill: var(--pkg-assess); }
   .node.pkg-config .stripe { fill: var(--pkg-config); }
   .node .badge circle { fill: var(--fg); }
   .node .badge text { fill: var(--bg); font-size: 10.5px; font-weight: 700; }
@@ -175,7 +178,7 @@
   /* Jev */
   .jev .jev-box { fill: var(--jev-soft); stroke: var(--jev); stroke-width: 3; }
   .jev .jev-ring { fill: none; stroke: var(--jev); stroke-width: 2; opacity: 0; }
-  .jev.judging .jev-ring { animation: pulse 1.4s ease-out infinite; }
+  .jev.assessing .jev-ring { animation: pulse 1.4s ease-out infinite; }
   @keyframes pulse { 0% { opacity: 0.8; } 100% { opacity: 0; } }
   .jev text { fill: var(--fg); }
   .jev .jev-name { font-size: 40px; font-weight: 800; fill: var(--jev); }
@@ -184,8 +187,8 @@
   .jev .jev-t { font-size: 13px; }
   .jev .jev-rule { stroke: var(--jev); opacity: 0.4; }
   .jev .jev-status rect { fill: var(--surface); stroke: var(--jev); }
-  .jev.judging .jev-status rect { fill: var(--jev); }
-  .jev.judging .jev-status text { fill: var(--surface); font-weight: 700; }
+  .jev.assessing .jev-status rect { fill: var(--jev); }
+  .jev.assessing .jev-status text { fill: var(--surface); font-weight: 700; }
   .jev.cached .jev-status rect { stroke-dasharray: 4 3; }
   .jev.cached .jev-status text { fill: var(--jev); font-weight: 700; }
   .jev .jev-status text { font-size: 12.5px; }
@@ -288,7 +291,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .node, .edge, .slot rect { transition: none; }
-    .jev.judging .jev-ring { animation: none; opacity: 0.6; }
+    .jev.assessing .jev-ring { animation: none; opacity: 0.6; }
   }
 
   @media print {
@@ -359,7 +362,7 @@
     <div class="diagram-wrap">
       <svg id="diagram" viewBox="0 0 1500 930" role="img" aria-labelledby="diagram-title diagram-desc">
         <title id="diagram-title">Cache workflow diagram</title>
-        <desc id="diagram-desc">How a screening request is hashed into a key, looked up in the job's cache folder, sent to Jev only on a miss, saved verbatim, and parsed the same way whether fresh or cached before the current spec's weights and thresholds are applied. Jev, the external TypeSafe model, is the only source of judgments.</desc>
+        <desc id="diagram-desc">How a screening request is hashed into a key, looked up in the job's cache folder, sent to Jev only on a miss, saved verbatim, and parsed the same way whether fresh or cached before the current spec's weights and thresholds are applied. The external model (Jev from TypeSafe by default, or OpenAI gpt-6-luna) is the only source of assessments, and each provider has its own cache folder.</desc>
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
           <marker id="arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
@@ -394,7 +397,7 @@
         <li><span class="dot" style="background:var(--jev)"></span> Jev's answer, fresh or replayed from a file</li>
         <li><span class="chip"></span> cached answer <span class="chip orphan"></span> orphan <span class="chip del"></span> being deleted</li>
         <li><span class="dot" style="background:var(--good)"></span><span class="dot" style="background:var(--warn)"></span> Status set by code</li>
-        <li><span class="bar" style="background:var(--pkg-web)"></span> <code>web</code> <span class="bar" style="background:var(--pkg-screening)"></span> <code>screening</code> <span class="bar" style="background:var(--pkg-typesafe)"></span> <code>typesafe</code> <span class="bar" style="background:var(--pkg-job)"></span> <code>job</code> <span class="bar" style="background:var(--pkg-config)"></span> <code>config</code></li>
+        <li><span class="bar" style="background:var(--pkg-web)"></span> <code>web</code> <span class="bar" style="background:var(--pkg-screening)"></span> <code>screening</code> <span class="bar" style="background:var(--pkg-assess)"></span> <code>assess</code> <span class="bar" style="background:var(--pkg-typesafe)"></span> <code>typesafe</code> <span class="bar" style="background:var(--pkg-job)"></span> <code>job</code> <span class="bar" style="background:var(--pkg-config)"></span> <code>config</code></li>
         <li>Italic boxes are data; dashed boxes are files on disk or outside callers.</li>
         <li><button type="button" class="linkish" id="orphans-link" aria-controls="orphans">Known limitation: orphaned cache entries</button></li>
       </ul>
@@ -404,12 +407,13 @@
         <h2 id="orphans-title">Known limitation: orphaned cache entries</h2>
         <button type="button" class="orph-close" id="orphans-close">Close</button>
       </div>
-      <p>An answer becomes an <strong>orphan</strong> when the request for its resume changes: any edit that changes the key (title, target level, summary, a must-have's requirement, a skill's question or levels, a question id), an edited or removed resume, uploads that are never screened again, a new <code>typesafe.model</code>, or a code change to <code>QuestionBuilder</code>\'s fixed must-have wording or to the <code>Redactor</code> (both are in every request). The old file stays in <code>.cache/&lt;jobId&gt;/</code> and is simply never read again. It can't be read by mistake: a different request gives a different SHA-256 key. (Undo the edit and the old key comes back, so the old file is a hit again. That is why the editor suggests keeping the answers if you might undo.)</p>
+      <p>An answer becomes an <strong>orphan</strong> when the request for its resume changes: any edit that changes the key (title, target level, summary, a must-have's requirement, a skill's question or levels, a question id), an edited or removed resume, uploads that are never screened again, a new <code>typesafe.model</code> (or <code>openai.model</code>, or a reworded OpenAI field note), or a code change to <code>QuestionBuilder</code>\'s fixed must-have wording or to the <code>Redactor</code> (both are in every request). The old file stays in <code>.cache/&lt;jobId&gt;/</code> and is simply never read again. It can't be read by mistake: a different request gives a different SHA-256 key. (Undo the edit and the old key comes back, so the old file is a hit again. That is why the editor suggests keeping the answers if you might undo.)</p>
       <ul>
         <li><strong>Nothing deletes orphans automatically.</strong> There is no expiry, no size limit and no pruning.</li>
         <li><strong>The only built-in removal is Clear cache</strong> (<code>DELETE /api/screenings/{jobId}/cache</code>), from the Screen page's "Clear cache for this job (N)" button or the same button the editor offers after a paid save. It deletes <em>all</em> of the job's answers, valid ones included, so the next screening of every resume is paid again.</li>
         <li><strong>The count includes orphans.</strong> N is every <code>.json</code> file in the job folder (<code>AnswerCache.count</code>), not the answers still in use.</li>
         <li><strong><code>CacheMigration</code> doesn't help.</strong> It only handles the old flat layout (<code>.cache/&lt;sha256&gt;.json</code>) and never looks inside job folders.</li>
+        <li><strong>Each provider has its own folder.</strong> Switching <code>screening.provider</code> never mixes them. Orphans in the inactive provider\'s folder (<code>.cache</code> or <code>.cache-openai</code>) are not counted or cleared until that provider is active again.</li>
         <li><strong>A removed job leaves its folder behind.</strong> There is no delete-job action: when a spec file is deleted and the specs are reloaded (or the app restarts), <code>.cache/&lt;jobId&gt;/</code> stays, and its Clear cache button goes with the job (the endpoint returns 404 for an unknown job id), so only a manual delete removes it.</li>
       </ul>
       <p><strong>Acceptable for this proof of concept:</strong> each file is a few KB, and orphans cost disk space only; they never change a result.</p>
@@ -435,32 +439,32 @@
   // ---- Classes, records and stores. Coordinates are in the 1500 x 930 viewBox. ----
   const NODES = [
     // Startup band (step 8)
-    { id: 'tprops', pkg: 'config', x: 40, y: 64, w: 220, h: 92, label: 'TypeSafeProperties', sub: ['cache-dir: .cache', 'tests: target/test-cache', 'model: jev-latest'],
-      file: 'config/TypeSafeProperties.java', role: 'Binds the typesafe settings from application.yml. cache-dir (.cache) is where answers are stored. model (jev-latest) goes into every request, so it is part of every key. Tests set typesafe.cache-dir=target/test-cache in src/test/resources/application.properties, so they never read or write the real .cache/.', methods: ['cacheDir()', 'model()'] },
+    { id: 'tprops', pkg: 'config', x: 40, y: 64, w: 220, h: 92, label: 'AssessConfig', sub: ['screening.provider picks', 'typesafe → .cache', 'openai → .cache-openai'],
+      file: 'config/AssessConfig.java', role: 'Builds the Assessor and the AnswerCache for the provider named by screening.provider (typesafe by default, or openai). The cache folder is that provider\'s cache-dir: typesafe.cache-dir (.cache) or openai.cache-dir (.cache-openai), relative to the directory the app runs in. Only the active provider\'s folder is read, counted or cleared; the other is never touched. The model name (typesafe.model, jev-latest; openai.model, gpt-6-luna) goes into every request, so it is part of every key. Tests set typesafe.cache-dir=target/test-cache and openai.cache-dir=target/test-cache-openai in src/test/resources/application.properties, so they never read or write the real folders.', methods: ['assessor(…)', 'answerCache(…)'] },
     { id: 'legacy', kind: 'store', x: 290, y: 60, w: 230, h: 44, label: '.cache/<sha256>.json', mono: true, sub: ['old flat layout'],
-      role: 'Answers saved before the cache had one folder per job: <sha256>.json directly in the cache folder. AnswerCache.legacyAnswers() lists them.' },
+      role: 'Answers saved before the cache had one folder per job: <sha256>.json directly in the cache folder. AnswerCache.legacyAnswers() lists them. Only Jev\'s .cache ever had this layout, so with OpenAI active there are none.' },
     { id: 'cands', kind: 'store', x: 290, y: 112, w: 230, h: 44, label: 'resumes/<jobId>_candidates/', mono: true, sub: ["each job's resume folder"],
       role: "Each job's default resume folder. CacheMigration rebuilds the request for every resume here, with the current spec, to find out which job a flat-layout answer belongs to." },
     { id: 'mig', pkg: 'screening', step: 8, x: 560, y: 60, w: 230, h: 96, label: 'CacheMigration', sub: ['on ApplicationReadyEvent', 'migrate()', 'match → adopt(…)', 'no match → deleteLegacy(…)'],
-      file: 'screening/CacheMigration.java', role: 'Runs once the app is ready. Lists the flat-layout answers; for each job, rebuilds the request for every resume in resumes/<jobId>_candidates/ and moves the answer with the same key into .cache/<jobId>/. Every flat answer that matched nothing (uploads, other folders, older spec wording) is deleted. Returns at once when there are no flat files, and never looks inside job folders.', methods: ['onStartup()', 'migrate() → Result(moved, deleted)'] },
+      file: 'screening/CacheMigration.java', role: 'Runs once the app is ready. Lists the flat-layout answers; for each job, rebuilds the request for every resume in resumes/<jobId>_candidates/ and moves the answer with the same key into <cache dir>/<jobId>/ (keys are built through assessor.wireRequest). Every flat answer that matched nothing (uploads, other folders, older spec wording) is deleted. Returns at once when there are no flat files, and never looks inside job folders.', methods: ['onStartup()', 'migrate() → Result(moved, deleted)'] },
     { id: 'cachedir', kind: 'store', x: 830, y: 86, w: 230, h: 44, label: '.cache/<jobId>/', mono: true, sub: ['the job folders (step 2)'],
-      role: 'The per-job folders: the same folder drawn larger below, one per job id.' },
+      role: 'The active provider\'s per-job folders (.cache for Jev, .cache-openai for gpt-6-luna): the same folder drawn larger below, one per job id.' },
 
     // Request path
     { id: 'client', kind: 'external', x: 30, y: 200, w: 220, h: 52, label: 'Browser or curl', sub: ['Screen page · spec editor'],
-      role: 'The web app or a script. The Screen page asks cache-status before a run ("N resumes: M already cached, K will call Jev.") and shows the Clear cache button; the editor shows what a save costs and offers Clear cache after a paid save.' },
+      role: 'The web app or a script. The Screen page names the active model, asks cache-status before a run ("N resumes: M already cached, K will call Jev.") and shows the Clear cache button; the editor shows what a save costs and offers Clear cache after a paid save.' },
     { id: 'ctrl', pkg: 'web', step: 7, x: 30, y: 292, w: 220, h: 90, label: 'ScreeningController', sub: ['screenFolder · screenUploads', 'preview · cacheStatus', 'jobCache · clearCache'],
-      file: 'web/ScreeningController.java', role: 'Screens folders and uploads, and exposes the cache checks: preview and preview-text (X-Answer-Cached header), cache-status ({total, cached}), GET cache ({count}) and DELETE cache ({removed}). None of the checks calls Jev.', methods: ['screenFolder(jobId, path, format)', 'screenUploads(jobId, files, format)', 'preview(jobId, files, path, name)', 'previewText(jobId, body)', 'cacheStatus(jobId, files, path)', 'jobCache(jobId)', 'clearCache(jobId)'] },
+      file: 'web/ScreeningController.java', role: 'Screens folders and uploads, and exposes the cache checks: preview and preview-text (X-Answer-Cached header), cache-status ({total, cached}), GET cache ({count}) and DELETE cache ({removed}). None of the checks calls the model, and all of them look only in the active provider\'s folder.', methods: ['screenFolder(jobId, path, format)', 'screenUploads(jobId, files, format)', 'preview(jobId, files, path, name)', 'previewText(jobId, body)', 'cacheStatus(jobId, files, path)', 'jobCache(jobId)', 'clearCache(jobId)'] },
     { id: 'svc', pkg: 'screening', x: 285, y: 200, w: 240, h: 120, label: 'ScreeningService', sub: ['screen(job, resumes)', 'request(job, resume)', 'isCached(job, request)', 'cachedAnswers · clearCache'],
-      file: 'screening/ScreeningService.java', role: "Builds one SystemOneRequest per resume and calls TypeSafeClient.evaluate(job.id(), request) on a virtual thread each. It also answers the cache questions: isCached hashes a request and checks for its file; cachedAnswers and clearCache count or delete everything in the job's folder.", methods: ['screen(job, resumes)', 'request(job, resume)', 'isCached(job, request)', 'cachedAnswers(job)', 'clearCache(job)'] },
+      file: 'screening/ScreeningService.java', role: "Builds one AssessmentRequest per resume and calls Assessor.evaluate(job.id(), request) on a virtual thread each. It also answers the cache questions: isCached hashes assessor.wireRequest(request) and checks for its file; cachedAnswers and clearCache count or delete everything in the job's folder.", methods: ['screen(job, resumes)', 'request(job, resume)', 'isCached(job, request)', 'cachedAnswers(job)', 'clearCache(job)'] },
     { id: 'sor', kind: 'data', pkg: 'typesafe', x: 560, y: 200, w: 230, h: 90, label: 'SystemOneRequest', sub: ['model: jev-latest', 'state: {job, resume}', 'questions: {must_…, skill_…}'],
-      file: 'typesafe/SystemOneRequest.java', role: 'Everything Jev reads, and everything the key is made from: model, state {job: {title, target_level, summary}, resume: the redacted text} and the questions keyed by id (must_<id>, skill_<id>). Weights and thresholds are not in it.' },
+      file: 'typesafe/SystemOneRequest.java', role: 'The Jev wire request: what TypeSafeClient.wireRequest makes from the AssessmentRequest (state and questions), and everything the key is made from: model, state {job: {title, target_level, summary}, resume: the redacted text} and the questions keyed by id (must_<id>, skill_<id>). Weights and thresholds are not in it. OpenAiDecisionsClient makes a different wire request (model, input with the field note and the state, an ordered list of questions) and the same rules decide its key.' },
     { id: 'tsc', pkg: 'typesafe', step: 3, x: 830, y: 200, w: 230, h: 120, label: 'TypeSafeClient', sub: ['evaluate(jobId, request)', 'cache.get first', 'miss: post, put, parse', 'hit: parse the file'],
-      file: 'typesafe/TypeSafeClient.java', role: 'The only class that calls Jev. evaluate(jobId, request) computes the key and calls get. On a miss it posts (API key check, POST /v1/systemone, retries) and puts the body. Either way it then parses the body with the same mapper.', methods: ['evaluate(jobId, request)'] },
+      file: 'typesafe/TypeSafeClient.java', role: 'The Assessor for Jev (OpenAiDecisionsClient follows the same steps with .cache-openai). evaluate(jobId, request) computes the key and calls get. On a miss it posts (API key check, POST /v1/systemone, through the shared HttpRetry) and puts the body. Either way it then parses the body with the same mapper.', methods: ['wireRequest(request)', 'evaluate(jobId, request)'] },
 
     // Key and store
     { id: 'keys', kind: 'keys', step: 6, x: 285, y: 350, w: 240, h: 290, label: 'What the key covers',
-      rows: [['in', 'In the key → miss, paid'], ['t', '• model (typesafe.model)'], ['t', '• title, target_level, summary'], ['t', '• the redacted resume text'],
+      rows: [['in', 'In the key → miss, paid'], ['t', '• model (typesafe/openai.model)'], ['t', '• title, target_level, summary'], ['t', '• the redacted resume text'],
         ['t', '• each question: its id, wording,'], ['t', '   levels and their order'],
         ['out', 'Not in the key → hit, free'], ['t', '• weights and thresholds'], ['t', '• order of must-haves and skills'],
         ['t', '• swapping one email, US-style phone'], ['t', '   or GitHub/LinkedIn link for another']],
@@ -469,22 +473,22 @@
       role: 'AnswerCache.key converts the request to plain maps (convertValue) and writes it with ORDER_MAP_ENTRIES_BY_KEYS, so every object at every level is sorted by key. Lists, such as a skill\'s levels, keep their order.' },
     { id: 'sha', kind: 'data', step: 1, x: 560, y: 384, w: 230, h: 50, label: 'SHA-256 key', sub: ['64 hex characters'],
       role: 'The SHA-256 of the canonical JSON bytes, as 64 lower-case hex characters (HexFormat). It is the file name of the answer. The same request always gives the same key.' },
-    { id: 'cache', pkg: 'typesafe', step: 4, x: 830, y: 350, w: 230, h: 96, label: 'AnswerCache', sub: ['key(request)', 'get(jobId, key)', 'put(jobId, key, json)', 'count · clear(jobId)'],
-      file: 'typesafe/AnswerCache.java', role: 'Raw responses on disk, one folder per job. get reads <key>.json if it exists. put writes a temp file in the job folder and moves it into place atomically. count and clear count or delete every .json in the job folder. Job ids must match [A-Za-z0-9_-]+.', methods: ['key(request)', 'get(jobId, key)', 'put(jobId, key, responseJson)', 'count(jobId)', 'clear(jobId)', 'legacyAnswers()', 'adopt(legacyAnswer, jobId)', 'deleteLegacy(legacyAnswer)'] },
-    { id: 'folder', kind: 'folder', step: 2, x: 830, y: 470, w: 230, h: 178, label: '.cache/<jobId>/', sub: ['one <sha256>.json per request'],
-      role: "One file per request ever answered for this job: <sha256>.json, holding Jev's response body verbatim (model, answers by question id, usage). Nothing else is stored: not the request, the resume name or the spec version." },
+    { id: 'cache', pkg: 'assess', step: 4, x: 830, y: 350, w: 230, h: 96, label: 'AnswerCache', sub: ['key(request)', 'get(jobId, key)', 'put(jobId, key, json)', 'count · clear(jobId)'],
+      file: 'assess/AnswerCache.java', role: 'Raw responses on disk, one folder per job, under the active provider\'s cache-dir (one AnswerCache per run, built by AssessConfig). get reads <key>.json if it exists. put writes a temp file in the job folder and moves it into place atomically. count and clear count or delete every .json in the job folder. Job ids must match [A-Za-z0-9_-]+.', methods: ['key(request)', 'get(jobId, key)', 'put(jobId, key, responseJson)', 'count(jobId)', 'clear(jobId)', 'legacyAnswers()', 'adopt(legacyAnswer, jobId)', 'deleteLegacy(legacyAnswer)'] },
+    { id: 'folder', kind: 'folder', step: 2, x: 830, y: 470, w: 230, h: 178, label: '.cache/<jobId>/', sub: ['(.cache-openai/ with OpenAI)'],
+      role: "One file per request ever answered for this job: <sha256>.json, holding the model's response body verbatim (for Jev: model, answers by question id, usage; for OpenAI: its Decisions response). The folder is .cache/<jobId>/ for Jev and .cache-openai/<jobId>/ for gpt-6-luna. Nothing else is stored: not the request, the resume name or the spec version." },
 
     // Rehydrate path
-    { id: 'resp', kind: 'data', pkg: 'typesafe', step: 5, x: 840, y: 700, w: 220, h: 52, label: 'SystemOneResponse', sub: ['model · answers · usage'],
-      file: 'typesafe/SystemOneResponse.java', role: "Jev's answers by question id, plus the model that answered and token usage, parsed from the body. A cached body parses to exactly what the fresh one did.", methods: ['noul(id)', 'score(id)'] },
-    { id: 'answer', kind: 'data', pkg: 'typesafe', x: 840, y: 776, w: 220, h: 46, label: 'Answer', sub: ['Noul · Score · Choice'],
-      file: 'typesafe/Answer.java', role: 'One judgment from Jev: Noul (the probability of yes), Score (level, confidence and the probability of each level) or Choice.' },
-    { id: 'policy', pkg: 'screening', x: 590, y: 700, w: 220, h: 74, label: 'ScreeningPolicy', sub: ['decide(name, job, response)', 'weights + thresholds'],
-      file: 'screening/ScreeningPolicy.java', role: "Applies the spec as it is now: thresholds set the status, weights the composite. That is why weight and threshold changes re-rank from the cache for free.", methods: ['decide(name, job, response)'] },
+    { id: 'resp', kind: 'data', pkg: 'assess', step: 5, x: 840, y: 700, w: 220, h: 52, label: 'Assessment', sub: ['model · answers · usage'],
+      file: 'assess/Assessment.java', role: "The model's answers by question id, plus the model that answered and token usage, parsed from the body. A cached body parses to exactly what the fresh one did. Jev's JSON parses straight into it; OpenAI's is mapped into it by question order.", methods: ['model()', 'answers()', 'usage()'] },
+    { id: 'answer', kind: 'data', pkg: 'assess', x: 840, y: 776, w: 220, h: 46, label: 'Answer', sub: ['Noul · Score · Choice · Refusal'],
+      file: 'assess/Answer.java', role: 'One assessment: Noul (the probability of yes), Score (level, confidence and the probability of each level), Choice, or Refusal (the model declined the question, an OpenAI answer type).' },
+    { id: 'policy', pkg: 'screening', x: 590, y: 700, w: 220, h: 74, label: 'ScreeningPolicy', sub: ['decide(name, job, assessment)', 'weights + thresholds'],
+      file: 'screening/ScreeningPolicy.java', role: "Applies the spec as it is now: thresholds set the status, weights the composite. That is why weight and threshold changes re-rank from the cache for free.", methods: ['decide(name, job, assessment)'] },
     { id: 'jobspec', kind: 'data', pkg: 'job', x: 590, y: 800, w: 220, h: 50, label: 'JobSpec, as saved now', sub: ['weights · thresholds'],
       file: 'job/JobSpec.java', role: 'The spec currently loaded by JobSpecRepository. Its weights and thresholds are read when decide runs. They are never sent to Jev and never part of the key.' },
     { id: 'cr', kind: 'data', pkg: 'screening', x: 310, y: 700, w: 220, h: 52, label: 'CandidateResult', sub: ['status · composite · reasons'],
-      file: 'screening/CandidateResult.java', role: "One candidate's status, composite, reasons and Jev's numbers.", methods: ['RANKING (status, then composite)', 'withRank(rank)'] },
+      file: 'screening/CandidateResult.java', role: "One candidate's status, composite, reasons and the model's numbers (blank where it declined).", methods: ['RANKING (status, then composite)', 'withRank(rank)'] },
     { id: 'report', kind: 'data', pkg: 'screening', x: 310, y: 790, w: 220, h: 52, label: 'ScreeningReport', sub: ['sorted by RANKING, ranked'],
       file: 'screening/ScreeningReport.java', role: 'The job id, title and candidates, sorted by CandidateResult.RANKING and numbered. Returned as JSON.' },
     { id: 'csv', pkg: 'screening', x: 40, y: 806, w: 200, h: 48, label: 'CsvWriter', sub: ['write(job, results)'],
@@ -560,12 +564,12 @@
 
     const key = {
       title: 'The key: SHA-256 of the whole request', jev: 'idle', folder: before,
-      text: '<code>TypeSafeClient.evaluate(jobId, request)</code> starts with <code>AnswerCache.key(request)</code>. The <code>SystemOneRequest</code> that <code>ScreeningService</code> built for one resume holds the model (<code>jev-latest</code>), the state <code>{job: {title, target_level, summary}, resume}</code> with the redacted resume text, and the questions in a map keyed by id. <code>key</code> converts it to plain maps and writes JSON with <code>ORDER_MAP_ENTRIES_BY_KEYS</code>, so every object at every level is sorted by key, then hashes those bytes with SHA-256 into 64 hex characters. The same request always gives the same key.'
+      text: '<code>Assessor.evaluate(jobId, request)</code> (here <code>TypeSafeClient</code>) starts with <code>AnswerCache.key</code> of the wire request. <code>ScreeningService</code> builds an <code>AssessmentRequest</code> per resume, and for Jev <code>wireRequest</code> turns it into a <code>SystemOneRequest</code> that holds the model (<code>jev-latest</code>), the state <code>{job: {title, target_level, summary}, resume}</code> with the redacted resume text, and the questions in a map keyed by id. <code>key</code> converts it to plain maps and writes JSON with <code>ORDER_MAP_ENTRIES_BY_KEYS</code>, so every object at every level is sorted by key, then hashes those bytes with SHA-256 into 64 hex characters. The same request always gives the same key. (With OpenAI the wire request is the Decisions body instead, which includes the field note, so rewording that note changes every key.)'
         + pick(sc, {
           weights: ' Here only the weights changed since the last run. They are not in the request, so A, B and C get the same keys as before.',
           summary: ' Here the summary was edited and saved. The summary is in the state of every request, so every resume gets a new key: A′, B′ and C′.',
           default: '' }),
-      jevText: 'Not involved. The key is made only from what Jev would read.',
+      jevText: 'Not involved. The key is made only from what the model would read.',
       nodes: ['svc', 'sor', 'canon', 'sha', 'cache'],
       moves: [{ e: 'build', at: 0, c: 'req', tok: toks }, { e: 'canon', at: 900, c: 'req', tok: toks }, { e: 'hash', at: 1600, c: 'req', tok: toks }, { e: 'keyIn', at: 2300, c: 'req', tok: toks }],
       flashes: [{ at: 1900, node: 'sha', dx: 0, dy: 70, ...pick(sc, {
@@ -577,14 +581,14 @@
 
     const where = {
       title: 'Where it lives: .cache/<jobId>/<sha256>.json', jev: 'idle', folder: before, hold: 6500,
-      text: 'Answers live under <code>typesafe.cache-dir</code> (<code>.cache</code> in <code>application.yml</code>, relative to the directory the app runs in), one subfolder per job id and one file per request: <code>.cache/&lt;jobId&gt;/&lt;sha256&gt;.json</code>. The file is Jev\'s response body exactly as it came back: the model that answered, the answers by question id, and token usage. Nothing else is stored, not the request, the resume name or the spec version. Its shape, as in <code>TypeSafeClientTest</code>:'
+      text: 'Answers live under the active provider\'s cache-dir, relative to the directory the app runs in: <code>typesafe.cache-dir</code> (<code>.cache</code>) for Jev or <code>openai.cache-dir</code> (<code>.cache-openai</code>) for gpt-6-luna. <code>AssessConfig</code> builds one <code>AnswerCache</code> on the folder that matches <code>screening.provider</code>, so the other folder is never read, counted or cleared, and switching provider starts from that provider\'s own answers. Each has one subfolder per job id and one file per request: <code>.cache/&lt;jobId&gt;/&lt;sha256&gt;.json</code>. The file is the model\'s response body exactly as it came back (shown here for Jev): the model that answered, the answers by question id, and token usage. Nothing else is stored, not the request, the resume name or the spec version. Its shape, as in <code>TypeSafeClientTest</code>:'
         + `<code class="file">${FILE_SHAPE}</code>`
         + pick(sc, {
           first: 'For a first screening the folder is empty.',
           summary: 'The three files from the old summary are still here, but no request will produce their keys again: they are orphans.',
           clear: 'This folder also holds two orphans: D, a resume since removed, and E, an upload never screened again.',
           default: 'After the first screening it holds one file for each of A, B and C.' }),
-      jevText: 'Every file is one of Jev\'s answers, stored verbatim. The cache never writes a judgment of its own.',
+      jevText: 'Every file is one of the model\'s answers, stored verbatim. The cache never writes an assessment of its own.',
       nodes: ['tprops', 'cache', 'folder', 'cachedir'],
       moves: [],
       flashes: [{ at: 300, node: 'folder', dx: 0, dy: -12, text: sc === 'first' ? 'empty: nothing screened yet' : "Jev's answers, verbatim", cls: sc === 'first' ? 'f-muted' : 'f-jev' }],
@@ -592,7 +596,7 @@
 
     const lookup = {
       title: 'Lookup: check the job folder first', jev: hit ? 'cached' : 'idle', folder: before,
-      text: 'Before anything is sent, <code>evaluate</code> calls <code>AnswerCache.get(jobId, key)</code>: if <code>.cache/&lt;jobId&gt;/&lt;key&gt;.json</code> exists, it reads it. This is a plain file check: no network, no API key, and the 8-request semaphore is not taken. Each job only ever looks in its own folder.'
+      text: 'Before anything is sent, <code>evaluate</code> calls <code>AnswerCache.get(jobId, key)</code>: if <code>.cache/&lt;jobId&gt;/&lt;key&gt;.json</code> (or <code>.cache-openai/…</code>) exists, it reads it. This is a plain file check: no network, no API key, and the 8-request semaphore is not taken. Each job only ever looks in its own folder, under the active provider.'
         + pick(sc, {
           first: ' The folder is empty, so all three lookups miss.',
           summary: ' The new keys have no files; the old answers sit right there under other names. Three misses.',
@@ -607,7 +611,7 @@
 
     const clearStep = {
       title: 'Clear cache: every file in the job folder goes', jev: 'idle', folder: clearing(3000),
-      text: 'The Screen page\'s "Clear cache for this job (5)" button (the editor offers the same button after a paid save) asks for confirmation, then sends <code>DELETE /api/screenings/{jobId}/cache</code>. <code>ScreeningController.clearCache</code> calls <code>ScreeningService.clearCache</code>, which calls <code>AnswerCache.clear(jobId)</code>: every <code>.json</code> in <code>.cache/&lt;jobId&gt;/</code> is deleted, valid answers and orphans alike, and the response is <code>{removed: 5}</code>. Other jobs\' folders are untouched.',
+      text: 'The Screen page\'s "Clear cache for this job (5)" button (the editor offers the same button after a paid save) asks for confirmation, then sends <code>DELETE /api/screenings/{jobId}/cache</code>. <code>ScreeningController.clearCache</code> calls <code>ScreeningService.clearCache</code>, which calls <code>AnswerCache.clear(jobId)</code>: every <code>.json</code> in <code>.cache/&lt;jobId&gt;/</code> is deleted, valid answers and orphans alike, and the response is <code>{removed: 5}</code>. Other jobs\' folders, and the other provider\'s folder, are untouched.',
       jevText: 'Not called, but Jev\'s saved answers for A, B and C are gone, so they must be asked for, and paid for, again.',
       nodes: ['client', 'ctrl', 'svc', 'cache', 'folder'],
       moves: [{ e: 'req', at: 0, c: 'bad' }, { e: 'screen', at: 700, c: 'bad' }, { e: 'svcCache', at: 1300, c: 'bad' }, { e: 'fget', at: 2600, c: 'bad' }, { e: 'out', at: 4600, c: 'report', tok: ['R'] }],
@@ -629,9 +633,9 @@
       }
     } else if (sc === 'clear') {
       miss = {
-        title: 'Next run: every lookup misses, Jev answers again', jev: 'judging', folder: appear(ABC, 5500),
+        title: 'Next run: every lookup misses, Jev answers again', jev: 'assessing', folder: appear(ABC, 5500),
         text: 'The next screening hashes the same three requests as before, but <code>get</code> finds no files, so every resume is a miss: three calls to <code>POST /v1/systemone</code>, and three new files through <code>put</code> (a temp file, then an atomic move). The orphans are gone, but so is every valid answer: A, B and C have now been paid for twice.',
-        jevText: 'Judging again. Same requests as before, so the same questions are paid for a second time.',
+        jevText: 'Assessing again. Same requests as before, so the same questions are paid for a second time.',
         nodes: ['sor', 'tsc', 'cache', 'folder'],
         moves: [{ e: 'eval', at: 0, c: 'req', tok: ABC }, { e: 'get', at: 700, c: 'req', tok: ABC }, { e: 'fget', at: 1300, c: 'req', tok: ABC },
           { e: 'jevOut', at: 2100, c: 'req', tok: ABC }, { e: 'jevBack', at: 3500, c: 'jev', tok: ABC },
@@ -642,11 +646,11 @@
       }
     } else {
       miss = {
-        title: 'Miss: ask Jev, save the raw answer, then parse', jev: 'judging',
+        title: 'Miss: ask Jev, save the raw answer, then parse', jev: 'assessing',
         folder: sc === 'summary' ? [...oldSummary, ...appear(ABCp, 3700)] : appear(ABC, 3700),
-        text: 'On a miss, <code>evaluate</code> calls <code>post(request)</code>. Without <code>TYPESAFE_API_KEY</code> it throws <code>MissingApiKeyException</code> (503) before any call. Otherwise it sends <code>POST /v1/systemone</code>, at most 8 in flight, retrying 429, 500, 502, 503, 504, 529 and connection errors, up to 4 attempts. The 2xx body goes to <code>AnswerCache.put(jobId, key, json)</code>, which creates the job folder if needed, writes the body to a temp file there (<code>&lt;key&gt;…tmp</code>) and moves it onto <code>&lt;key&gt;.json</code> with <code>ATOMIC_MOVE</code> and <code>REPLACE_EXISTING</code>, so no reader ever sees half a file. Only then is it parsed. HTTP failures and a missing key are never cached: a non-retryable status, the last failed attempt or <code>MissingApiKeyException</code> throws before <code>put</code>, so the next run simply tries again. But a 2xx body is saved <em>before</em> it is parsed, so one that fails to parse or lacks an answer is cached and fails the same way on every replay until the job\'s cache is cleared.'
+        text: 'On a miss, <code>evaluate</code> calls <code>post(request)</code>. Without the provider\'s key (<code>TYPESAFE_API_KEY</code>, or <code>OPENAI_API_KEY</code> for OpenAI) it throws <code>MissingApiKeyException</code> (503) before any call. Otherwise it sends <code>POST /v1/systemone</code> (OpenAI: <code>POST /v1/decisions</code>) through the shared <code>HttpRetry</code>, at most 8 in flight, retrying 429, 500, 502, 503, 504, 529 and connection errors, up to 4 attempts. The 2xx body goes to <code>AnswerCache.put(jobId, key, json)</code>, which creates the job folder if needed, writes the body to a temp file there (<code>&lt;key&gt;…tmp</code>) and moves it onto <code>&lt;key&gt;.json</code> with <code>ATOMIC_MOVE</code> and <code>REPLACE_EXISTING</code>, so no reader ever sees half a file. Only then is it parsed. HTTP failures and a missing key are never cached: a non-retryable status, the last failed attempt or <code>MissingApiKeyException</code> throws before <code>put</code>, so the next run simply tries again. But a 2xx body is saved <em>before</em> it is parsed, so one that fails to parse or lacks an answer is cached and fails the same way on every replay until the job\'s cache is cleared.'
           + (sc === 'summary' ? ' The three old files are not touched or replaced; they stay next to the new ones as orphans.' : ''),
-        jevText: 'Judging. This is the only moment Jev is asked, and each saved file is exactly what it answered.',
+        jevText: 'Assessing. This is the only moment Jev is asked, and each saved file is exactly what it answered.',
         nodes: ['tsc', 'cache', 'folder'],
         moves: [{ e: 'jevOut', at: 0, c: 'req', tok: toks }, { e: 'jevBack', at: 1500, c: 'jev', tok: toks },
           { e: 'get', at: 2600, c: 'jev', tok: toks }, { e: 'fget', at: 3200, c: 'jev', tok: toks }],
@@ -658,10 +662,10 @@
     const rankToks = sc === 'weights' ? ['B', 'A', 'C'] : ABC
     const rehydrate = {
       title: 'Rehydrate: parse, decide with the current spec, rank', jev: hit ? 'cached' : 'idle', folder: after,
-      text: 'Fresh or cached, the body takes the same path: <code>mapper.readValue(body, SystemOneResponse.class)</code> gives a <code>SystemOneResponse</code> of <code>Answer</code>s. <code>ScreeningService</code> hands it to <code>ScreeningPolicy.decide(name, job, response)</code> with the <code>JobSpec</code> as it is now, so today\'s thresholds set the status and today\'s weights the composite. The <code>CandidateResult</code>s are sorted by <code>CandidateResult.RANKING</code> into a <code>ScreeningReport</code>, returned as JSON or, with <code>format=csv</code>, through <code>CsvWriter</code>. From parsing on, a cached answer and a fresh one are indistinguishable.'
+      text: 'Fresh or cached, the body takes the same path: the body is parsed into an <code>Assessment</code> of <code>Answer</code>s (Jev\'s JSON directly; OpenAI\'s mapped in by question order). <code>ScreeningService</code> hands it to <code>ScreeningPolicy.decide(name, job, assessment)</code> with the <code>JobSpec</code> as it is now, so today\'s thresholds set the status and today\'s weights the composite. The <code>CandidateResult</code>s are sorted by <code>CandidateResult.RANKING</code> into a <code>ScreeningReport</code>, returned as JSON or, with <code>format=csv</code>, through <code>CsvWriter</code>. From parsing on, a cached answer and a fresh one are indistinguishable.'
         + (sc === 'weights' ? ' Here the weights changed: the same answers give new composites and a new order (B now above A), and the whole run made no API call.' : ''),
       jevText: hit ? 'Not called in this run, yet still the only source: every number being weighed is Jev\'s, from the earlier run.'
-        : 'Done judging. The policy weighs and thresholds Jev\'s numbers but never changes them or adds a judgment.',
+        : 'Done assessing. The policy weighs and thresholds Jev\'s numbers but never changes them or adds an assessment.',
       nodes: ['tsc', 'resp', 'answer', 'policy', 'jobspec', 'cr', 'report', 'csv', 'ctrl', 'client'],
       moves: [{ e: 'parse', at: 0, c: 'jev', tok: ABC }, { e: 'ans', at: 1400, c: 'jev', tok: ABC }, { e: 'dec', at: 2000, c: 'jev', tok: ABC },
         { e: 'spec', at: 2000, c: 'spec' }, { e: 'cr', at: 2900, c: STATUS, tok: ABC }, { e: 'rank', at: 3800, c: STATUS, tok: rankToks },
@@ -672,7 +676,7 @@
 
     const changes = {
       title: "What changes the key, and what doesn't", jev: 'idle', folder: after, hold: 6000,
-      text: 'Anything in the request changes the key, so the old file is never found again and the next screening pays: the title, target level or summary (all three are in the state of every request; the target level and summary are trimmed first), the redacted resume text, a must-have\'s requirement, a skill\'s question or levels (wording or order), a question id (<code>must_&lt;id&gt;</code>, <code>skill_&lt;id&gt;</code>), adding or removing a must-have or skill, or <code>typesafe.model</code>. The key holds the configured name (<code>jev-latest</code>), not the version that answered, so a new Jev release behind the same name does not change it. Nothing outside the request changes the key: weights and thresholds are applied afterwards, and reordering must-haves or skills only reorders entries in the questions map, which the key sorts by id. The editor\'s cost note (<code>changeCost</code> in <code>spec.ts</code>) makes essentially the same paid/free split (it treats a whitespace-only target level edit as paid, although the key trims it).',
+      text: 'Anything in the request changes the key, so the old file is never found again and the next screening pays: the title, target level or summary (all three are in the state of every request; the target level and summary are trimmed first), the redacted resume text, a must-have\'s requirement, a skill\'s question or levels (wording or order), a question id (<code>must_&lt;id&gt;</code>, <code>skill_&lt;id&gt;</code>), adding or removing a must-have or skill, or <code>typesafe.model</code> (for OpenAI, <code>openai.model</code> or the wording of the field note). The key holds the configured name (<code>jev-latest</code>), not the version that answered, so a new Jev release behind the same name does not change it. Nothing outside the request changes the key: weights and thresholds are applied afterwards, and reordering must-haves or skills only reorders entries in the questions map, which the key sorts by id. The editor\'s cost note (<code>changeCost</code> in <code>spec.ts</code>) makes essentially the same paid/free split (it treats a whitespace-only target level edit as paid, although the key trims it).',
       jevText: 'Not involved. A new key means Jev is asked again next time; an unchanged key means its saved answer is reused.',
       nodes: ['keys', 'sor', 'canon', 'sha', 'jobspec', 'policy'],
       moves: [{ e: 'canon', at: 0, c: 'req', tok: ['A′'] }, { e: 'hash', at: 700, c: 'req', tok: ['A′'] }, { e: 'spec', at: 3200, c: 'spec' }],
@@ -682,7 +686,7 @@
 
     const checks = {
       title: 'Checks that never call Jev', jev: 'idle', folder: after, hold: 8000,
-      text: 'Four endpoints look at the cache without calling Jev. <code>POST /api/screenings/{jobId}/preview</code> (and <code>preview-text</code>) builds one request and sets the <code>X-Answer-Cached</code> header from <code>ScreeningService.isCached</code>; the preview shows "Cached: screening this is free". <code>POST /api/screenings/{jobId}/cache-status</code> runs <code>isCached</code> for every resume in a folder or upload and returns <code>{total, cached}</code>, which the Screen page shows as "3 resumes: 3 already cached, so this run makes no API calls." (or "…, K will call Jev."). <code>GET /api/screenings/{jobId}/cache</code> returns <code>{count}</code> from <code>AnswerCache.count</code>, every <code>.json</code> in the job folder, and <code>DELETE</code> on the same path clears it and returns <code>{removed}</code>.'
+      text: 'Four endpoints look at the active provider\'s cache without calling the model. <code>POST /api/screenings/{jobId}/preview</code> (and <code>preview-text</code>) builds one request and sets the <code>X-Answer-Cached</code> header from <code>ScreeningService.isCached</code>; the preview shows "Cached: screening this is free". <code>POST /api/screenings/{jobId}/cache-status</code> runs <code>isCached</code> for every resume in a folder or upload and returns <code>{total, cached}</code>, which the Screen page shows as "3 resumes: 3 already cached, so this run makes no API calls." (or "…, K will call Jev."). <code>GET /api/screenings/{jobId}/cache</code> returns <code>{count}</code> from <code>AnswerCache.count</code>, every <code>.json</code> in the job folder, and <code>DELETE</code> on the same path clears it and returns <code>{removed}</code>.'
         + (sc === 'summary' ? ' Here the count is 6: the three orphans are counted too.' : ''),
       jevText: 'Not called. The checks only hash requests and look for files; Clear cache deletes them.',
       nodes: ['client', 'ctrl', 'svc', 'cache', 'folder'],
@@ -696,7 +700,7 @@
 
     const housekeeping = {
       title: 'Housekeeping at startup, and tests', jev: 'idle', folder: after, hold: 5000,
-      text: 'On <code>ApplicationReadyEvent</code>, <code>CacheMigration.migrate()</code> lists answers still in the old flat layout (<code>.cache/&lt;sha256&gt;.json</code>, from <code>AnswerCache.legacyAnswers</code>). For every job it rebuilds the request for each resume in <code>resumes/&lt;jobId&gt;_candidates/</code> with the current spec, and moves the flat file with that key into <code>.cache/&lt;jobId&gt;/</code> (<code>adopt</code>). Every flat file that matched nothing is deleted (<code>deleteLegacy</code>). With no flat files left it returns at once, and it never looks inside job folders, so it does nothing about orphans. Tests set <code>typesafe.cache-dir=target/test-cache</code> in <code>src/test/resources/application.properties</code>, so neither this nor any test touches the real <code>.cache/</code>.',
+      text: 'On <code>ApplicationReadyEvent</code>, <code>CacheMigration.migrate()</code> lists answers still in the old flat layout (<code>.cache/&lt;sha256&gt;.json</code>, from <code>AnswerCache.legacyAnswers</code>; only Jev\'s cache ever had that layout, so with OpenAI active there are none). For every job it rebuilds the request for each resume in <code>resumes/&lt;jobId&gt;_candidates/</code> with the current spec, and moves the flat file with that key into <code>.cache/&lt;jobId&gt;/</code> (<code>adopt</code>). Every flat file that matched nothing is deleted (<code>deleteLegacy</code>). With no flat files left it returns at once, and it never looks inside job folders, so it does nothing about orphans. Tests set <code>typesafe.cache-dir=target/test-cache</code> and <code>openai.cache-dir=target/test-cache-openai</code> in <code>src/test/resources/application.properties</code>, so neither this nor any test touches the real <code>.cache/</code> or <code>.cache-openai/</code>.',
       jevText: 'Not called. Matching uses keys only: answers are moved or deleted, never re-asked or changed.',
       nodes: ['tprops', 'legacy', 'cands', 'mig', 'cachedir'],
       moves: [{ e: 'candsMig', at: 0, c: 'req', tok: ABC }, { e: 'legacyMig', at: 600, c: 'jev', tok: ['A', 'Z'] }, { e: 'adopt', at: 2000, c: 'jev', tok: ['A'] }],
@@ -784,13 +788,13 @@
     nodeEls[n.id] = g
   }
 
-  // Jev: the one external judge, drawn larger than everything else.
+  // Jev: the external assessment model, drawn larger than everything else.
   const j = JEV
   const jg = el('g', { class: 'node jev', tabindex: 0, role: 'button', 'aria-label': 'Jev: show details' }, nodeLayer)
   el('rect', { x: j.x - 6, y: j.y - 6, width: j.w + 12, height: j.h + 12, rx: 20, class: 'jev-ring' }, jg)
   el('rect', { x: j.x, y: j.y, width: j.w, height: j.h, rx: 16, class: 'jev-box' }, jg)
   const jx = j.x + 22
-  el('text', { x: jx, y: j.y + 30, class: 'jev-tag' }, jg, 'THE ONLY SOURCE OF JUDGMENTS')
+  el('text', { x: jx, y: j.y + 30, class: 'jev-tag' }, jg, 'ASSESSMENT MODEL · provider = typesafe')
   el('text', { x: jx, y: j.y + 76, class: 'jev-name' }, jg, 'Jev')
   el('text', { x: jx + 82, y: j.y + 62, class: 'jev-t' }, jg, 'TypeSafe System One')
   el('text', { x: jx + 82, y: j.y + 78, class: 'jev-t mono' }, jg, 'model jev-latest')
@@ -799,7 +803,7 @@
     ['h', "Every cache file is Jev's answer"], ['t', 'the raw response body, stored'], ['t', 'verbatim and replayed unchanged'],
     ['h', 'Asked only on a miss'], ['t', 'when no file exists for the key'], ['t', 'of this exact request'],
     ['h', 'Never asked for'], ['t', 'hits, previews, cache-status,'], ['t', 'counts, clears or startup'],
-    ['h', 'The cache never'], ['t', 'creates, edits or merges a judgment'],
+    ['h', 'The cache never'], ['t', 'creates, edits or merges an assessment'],
   ]
   let jy = j.y + 124
   for (const [k, t] of jLines) {
@@ -816,9 +820,9 @@
 
   // ---- Details panel ----
   const JEV_DETAILS = {
-    label: 'Jev', meta: 'External: TypeSafe System One API · model jev-latest',
-    role: "Jev reads one request (the job's title, target level and summary, one redacted resume, and the spec's questions) and answers every question. The cache stores each answer verbatim, in a file named by the request's hash, and replays it for an identical request. It never creates, edits or merges a judgment, so every number in a result is Jev's, whether it arrived a second ago or came from a file.",
-    methods: ['POST /v1/systemone (from TypeSafeClient, on a miss only)'],
+    label: 'Jev', meta: 'External: TypeSafe System One API · model jev-latest · the default provider',
+    role: "Jev reads one request (the job's title, target level and summary, one redacted resume, and the spec's questions) and answers every question. The cache stores each answer verbatim, in a file named by the request's hash, and replays it for an identical request. It never creates, edits or merges an assessment, so every number in a result is Jev's, whether it arrived a second ago or came from a file.",
+    methods: ['POST /v1/systemone (from TypeSafeClient, on a miss only)', 'With screening.provider=openai, gpt-6-luna (POST /v1/decisions) is asked instead, with its own .cache-openai folder'],
   }
   function select(id) {
     Object.values(nodeEls).forEach((g) => g.classList.remove('selected'))
@@ -840,9 +844,9 @@
       canon: '<strong>Decides whether Jev is asked:</strong> a new key means a new call.',
       sha: '<strong>Decides whether Jev is asked:</strong> a new key means a new call.',
       keys: '<strong>Decides when Jev is asked again.</strong>',
-      resp: "<strong>Jev's judgments,</strong> parsed the same way whether fresh or from a file.",
-      answer: "<strong>One of Jev's judgments.</strong>",
-      policy: "<strong>Applies today's spec to Jev's numbers;</strong> it adds no judgment of its own.",
+      resp: "<strong>Jev's assessments,</strong> parsed the same way whether fresh or from a file.",
+      answer: "<strong>One of Jev's assessments.</strong>",
+      policy: "<strong>Applies today's spec to Jev's numbers;</strong> it adds no assessment of its own.",
       mig: "<strong>Moves or deletes Jev's old answers;</strong> it never asks Jev.",
       legacy: "<strong>Jev's answers</strong> from before the per-job layout.",
     }
@@ -881,9 +885,9 @@
       e.path.setAttribute('marker-end', on ? 'url(#arrow-active)' : 'url(#arrow)')
       if (e.label) e.label.classList.toggle('active', on)
     })
-    jg.classList.toggle('judging', s.jev === 'judging')
+    jg.classList.toggle('assessing', s.jev === 'assessing')
     jg.classList.toggle('cached', s.jev === 'cached')
-    jevStatus.textContent = { idle: 'Not involved in this step', judging: 'Judging every question', cached: 'Not called: answers replayed' }[s.jev]
+    jevStatus.textContent = { idle: 'Not involved in this step', assessing: 'Assessing every question', cached: 'Not called: answers replayed' }[s.jev]
 
     let end = 0
     for (const m of s.moves) {

@@ -4,7 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import com.example.resumescreening.TestAnswers;
-import com.example.resumescreening.typesafe.TypeSafeClient;
+import com.example.resumescreening.assess.Assessor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +39,7 @@ class ResumeApiTest {
 	MockMvc mvc;
 
 	@MockitoBean
-	TypeSafeClient client;
+	Assessor client;
 
 	@AfterEach
 	void neverCallsTypeSafe() {

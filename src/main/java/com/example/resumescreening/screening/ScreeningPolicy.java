@@ -8,10 +8,14 @@ import java.util.Map;
 
 import com.example.resumescreening.job.JobSpec;
 import com.example.resumescreening.screening.CandidateResult.Status;
-import com.example.resumescreening.typesafe.Answer;
-import com.example.resumescreening.typesafe.SystemOneResponse;
+import com.example.resumescreening.assess.Answer;
+import com.example.resumescreening.assess.Assessment;
 
-/** Turns raw judgments into a decision. All policy lives here, none in the model. */
+/**
+ * Turns raw assessments into a decision. All policy lives here, none in the model. A question the model refused
+ * (OpenAI only) sends the candidate to review with a "declined" reason; its value is null, and a refused skill adds
+ * 0 to the composite while its weight stays in the total.
+ */
 public final class ScreeningPolicy {
 
 	/** Skills weighted at least this much send low-confidence answers to review. */
@@ -20,7 +24,7 @@ public final class ScreeningPolicy {
 	private ScreeningPolicy() {
 	}
 
-	public static CandidateResult decide(String name, JobSpec job, SystemOneResponse response) {
+	public static CandidateResult decide(String name, JobSpec job, Assessment response) {
 		JobSpec.Thresholds t = job.thresholds();
 		Status status = Status.MEETS;
 		List<String> reasons = new ArrayList<>();
@@ -29,6 +33,13 @@ public final class ScreeningPolicy {
 		Map<String, Double> confidences = new LinkedHashMap<>();
 
 		for (JobSpec.MustHave req : job.mustHaves()) {
+			Answer answer = response.answer(QuestionBuilder.mustHaveId(req));
+			if (answer instanceof Answer.Refusal) {
+				mustHaves.put(req.id(), null);
+				status = worse(status, Status.REVIEW);
+				reasons.add("declined: " + label(req.id()));
+				continue;
+			}
 			double p = response.noul(QuestionBuilder.mustHaveId(req)).noul();
 			mustHaves.put(req.id(), p);
 			if (p < t.mustHaveFail()) {
@@ -44,6 +55,13 @@ public final class ScreeningPolicy {
 		double totalWeight = job.totalWeight();
 		double composite = 0;
 		for (JobSpec.Skill skill : job.skills()) {
+			if (response.answer(QuestionBuilder.skillId(skill)) instanceof Answer.Refusal) {
+				scores.put(skill.id(), null);
+				confidences.put(skill.id(), null);
+				status = worse(status, Status.REVIEW);
+				reasons.add("declined: " + label(skill.id()));
+				continue;
+			}
 			Answer.Score answer = response.score(QuestionBuilder.skillId(skill));
 			double normalized = answer.score() / skill.maxLevel();
 			scores.put(skill.id(), normalized);

@@ -45,7 +45,10 @@ public final class CsvWriter {
 		return cell;
 	}
 
-	private static String num(double value) {
+	private static String num(Double value) {
+		if (value == null) {
+			return ""; // a refused answer
+		}
 		return String.format(Locale.ROOT, "%.3f", value);
 	}
 

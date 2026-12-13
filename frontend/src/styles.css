@@ -90,6 +90,7 @@ h4 { margin: 20px 0 8px; }
 .app-header nav { display: flex; gap: 16px; }
 .app-header nav a { color: var(--muted); text-decoration: none; }
 .app-header nav a.active { color: var(--fg); font-weight: 600; }
+.model-note { margin-left: auto; text-align: right; }
 .app-main { max-width: 1280px; margin: 0 auto; padding: 16px 16px 64px; }
 
 .card {
@@ -335,6 +336,9 @@ ol.suggestion, .suggestion ol { padding-left: 1.8em; }
   white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;
 }
 .preview .raw pre { max-height: 70vh; overflow: auto; }
+.preview .wire { margin-top: 16px; }
+.preview .wire summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+.declined { color: var(--muted); }
 .state dt { font-weight: 600; margin-top: 8px; }
 .state dd { margin: 4px 0 0; }
 mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2px; }

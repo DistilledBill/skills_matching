@@ -4,7 +4,7 @@ license: MIT
 description: >
   Build AI-powered software with TypeSafe: small units of AI intelligence you
   can use like programming primitives. Its System One models, including Jev,
-  turn natural language and application state into typed judgments and
+  turn natural language and application state into typed assessments and
   probabilities that code can combine. Use when a feature needs programmable
   common sense, when brainstorming what AI could make possible in an app, or
   when an LLM prompt-and-parse step could become a structured decision.
@@ -16,8 +16,8 @@ description: >
 # Build with TypeSafe
 
 TypeSafe makes units of AI intelligence usable like programming primitives: small
-judgments you can compose into larger capabilities. Its **System One models** return
-fast, focused judgments that software can consume directly. **Jev** is TypeSafe's
+assessments you can compose into larger capabilities. Its **System One models** return
+fast, focused assessments that software can consume directly. **Jev** is TypeSafe's
 flagship and first System One model. It understands natural language and returns
 typed answers and probabilities rather
 than generating text or reasoning explanations. Code owns the workflow; the model
@@ -55,7 +55,7 @@ API contracts, SDK usage, models, limits, and worked examples.
 ## Find the useful shape
 
 Start from the behavior the user wants: what will the application show, select,
-change, or hand off? Work backward to the judgments it needs. Keep known rules,
+change, or hand off? Work backward to the assessments it needs. Keep known rules,
 calculations, exact lookups, and execution in code. Preserve the user's chosen stack
 and scope; add TypeSafe where semantic understanding helps.
 
@@ -68,14 +68,14 @@ including ideas that do not fit an established recipe.
   relevant answers. Explore [function calling](https://docs.typesafe.ai/cookbooks/function_calling.md)
   and [speculative fan-out](https://docs.typesafe.ai/patterns/fan-out.md).
 - **Select instead of generate.** Find candidate values or source spans in code,
-  use a judgment to select the intended one, then copy or normalize it. Code can
+  use an assessment to select the intended one, then copy or normalize it. Code can
   also assemble source text into a formatted document or reading guide. Explore
   [value extraction](https://docs.typesafe.ai/cookbooks/pre_parsed_value_extraction_cookbook.md)
   and [structure recovery](https://docs.typesafe.ai/cookbooks/autoformat.md).
-- **Find and judge evidence.** Retrieve candidates, compare their relevance to a
+- **Find and assess evidence.** Retrieve candidates, compare their relevance to a
   query, and select useful context. Explore [reranking](https://docs.typesafe.ai/cookbooks/rerank_typesafe.md)
   and [hierarchical classification](https://docs.typesafe.ai/cookbooks/hierarchical_classification.md).
-- **Turn judgments into reusable data.** Score dimensions once, then let code or
+- **Turn assessments into reusable data.** Score dimensions once, then let code or
   user controls change weights, thresholds, rankings, and views. With labeled
   outcomes, those signals can become classical ML features. Explore
   [composite scoring](https://docs.typesafe.ai/patterns/composite-scoring.md) and
@@ -85,14 +85,14 @@ including ideas that do not fit an established recipe.
   [citation checks](https://docs.typesafe.ai/cookbooks/citation_check.md) and
   [extraction cascades](https://docs.typesafe.ai/cookbooks/sde_cascade.md).
 - **Respond to changing state.** Code can retain goals and observations while fresh
-  judgments guide the next bounded step. Keep inferred state distinct from observed
+  assessments guide the next bounded step. Keep inferred state distinct from observed
   facts, and check freshness before applying a result to a changed situation.
 
 For open-ended requests, offer the few directions that best serve the user's goal
 and recommend a starting point. For a concrete request, choose the relevant pattern
 and build; a brainstorm is not a mandatory detour.
 
-## Design the judgments
+## Design the assessments
 
 Choose by what the answer means, then read the relevant primitive page:
 
@@ -104,20 +104,20 @@ Choose by what the answer means, then read the relevant primitive page:
 
 Give each question enough relevant **state** to answer: source text, identities,
 relationships, policies, and current facts. Prefer named JSON fields when context
-has several parts. Put the judgment in **instructions** and define its possible
+has several parts. Put the assessment in **instructions** and define its possible
 answers in **criteria**. Question IDs are for code and are not sent to the model;
 include complete meaning in the question. Reference nested state with backticked
 paths such as `ticket.messages[0].text`.
 
-Ask one narrow, coherent judgment per question. Split independently useful dimensions,
-without destroying the relationship being judged. A bounded action selection or
+Ask one narrow, coherent assessment per question. Split independently useful dimensions,
+without destroying the relationship being assessed. A bounded action selection or
 contextual interpretation is valid; atomic does not mean literal fact extraction
 or a one-sentence limit. Strings work for simple questions. Use structured objects
 or arrays when definitions, contrasts, exclusions, or examples clarify instructions
 or criteria. Score levels must describe concrete situations and stand on their own.
 
 Keep the needed answers available. Include a no-match outcome when nothing may fit;
-use a separate presence judgment when it is independently useful. For source-value
+use a separate presence assessment when it is independently useful. For source-value
 selection, check candidate coverage: the model cannot choose an omitted value.
 
 ## Compose and verify
@@ -136,7 +136,7 @@ concentration, not overall workflow correctness or permission to act. A Noul nea
 acceptable alternatives can also spread probability; low confidence need not
 invalidate a harmless preference choice. Ignore uncertainty on unused branches.
 
-Keep policy explicit and raw judgments reusable. Weighted scores suit compensating
+Keep policy explicit and raw assessments reusable. Weighted scores suit compensating
 preferences; an “any serious violation” rule needs separate conditions. Changing a
 weight or display filter need not rerun inference when evidence and question meanings
 are unchanged. Typed output guarantees the interface, not truth. System One models

@@ -1,4 +1,4 @@
-# Job spec for the screener. Everything the model judges comes from here;
+# Job spec for the screener. Everything the model assesses comes from here;
 # weights and thresholds are applied in code, so editing them re-ranks from
 # cached answers without new API calls.
 
@@ -45,7 +45,7 @@ skills:
       - "Designed schemas, or led teams that owned production databases"
       - "Owned data strategy across teams, such as database choices, scaling, or large migrations"
   - id: technical_leadership
-    weight: 0.4
+    weight: 0.3
     question: "How much engineering leadership has the candidate shown, from mentoring and leading projects to managing managers and shaping an engineering organization, based on `resume`?"
     levels:
       - No leadership or management mentioned

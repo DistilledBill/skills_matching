@@ -11,9 +11,9 @@ import com.fasterxml.jackson.annotation.JsonValue;
  * One screened resume.
  *
  * @param composite   weighted average of normalized skill scores, 0 to 1
- * @param mustHaves   probability each must-have is shown, by must-have id
- * @param scores      skill scores normalized to 0 to 1, by skill id
- * @param confidences Score confidence, by skill id
+ * @param mustHaves   probability each must-have is shown, by must-have id; null when the model declined
+ * @param scores      skill scores normalized to 0 to 1, by skill id; null when the model declined
+ * @param confidences Score confidence, by skill id; null when the model declined
  */
 public record CandidateResult(int rank, String name, Status status, double composite, List<String> reasons,
 		Map<String, Double> mustHaves, Map<String, Double> scores, Map<String, Double> confidences) {

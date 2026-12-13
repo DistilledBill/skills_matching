@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api'
+import { useModelName } from '../model'
 import { ErrorBox } from './ErrorBox'
 
 /**
@@ -9,6 +10,7 @@ import { ErrorBox } from './ErrorBox'
  */
 export function ClearCache({ jobId, jobTitle }: { jobId: string; jobTitle: string }) {
   const queryClient = useQueryClient()
+  const model = useModelName()
   const [confirming, setConfirming] = useState(false)
   const count = useQuery({ queryKey: ['job-cache', jobId], queryFn: () => api.jobCache(jobId) })
   const n = count.data?.count ?? 0
@@ -41,7 +43,7 @@ export function ClearCache({ jobId, jobTitle }: { jobId: string; jobTitle: strin
             <strong>
               Delete {answers} for {jobTitle}?
             </strong>{' '}
-            Every answer for this job is removed, from any folder or upload. The next screening will call Jev for
+            Every answer for this job is removed, from any folder or upload. The next screening will call {model} for
             each resume and cost money.
           </p>
           <div className="actions">

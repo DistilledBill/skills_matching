@@ -1,10 +1,9 @@
-package com.example.resumescreening.typesafe;
+package com.example.resumescreening.assess;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import com.example.resumescreening.config.TypeSafeProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.json.JsonMapper;
@@ -18,8 +17,7 @@ class AnswerCacheTest {
 	Path dir;
 
 	private AnswerCache cache() {
-		return new AnswerCache(new TypeSafeProperties(null, null, null, 1, 1, null, null, dir),
-				JsonMapper.builder().build());
+		return new AnswerCache(dir, JsonMapper.builder().build());
 	}
 
 	@Test

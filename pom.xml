@@ -12,7 +12,7 @@
 	<artifactId>resume-screening</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>resume-screening</name>
-	<description>Screen resumes against a job spec with TypeSafe judgments</description>
+	<description>Screen resumes against a job spec with TypeSafe assessments</description>
 
 	<properties>
 		<java.version>21</java.version>

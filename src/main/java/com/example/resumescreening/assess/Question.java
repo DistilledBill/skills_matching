@@ -1,4 +1,4 @@
-package com.example.resumescreening.typesafe;
+package com.example.resumescreening.assess;
 
 import java.util.List;
 
@@ -8,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 /**
- * A typed System One question. {@code instructions} may be a string or any
+ * A typed question, neutral between assessment providers (its JSON is TypeSafe's System One wire format). {@code instructions} may be a string or any
  * JSON-serializable structure (e.g. a map with the question and the data it
  * refers to by backticked name).
  */

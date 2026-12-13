@@ -2,6 +2,7 @@ package com.example.resumescreening.web;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 import com.example.resumescreening.job.JobSpec;
 import com.example.resumescreening.job.JobSpecRepository;
@@ -11,7 +12,10 @@ import com.example.resumescreening.screening.ResumeDocument;
 import com.example.resumescreening.screening.ResumeLoader;
 import com.example.resumescreening.screening.ScreeningReport;
 import com.example.resumescreening.screening.ScreeningService;
-import com.example.resumescreening.typesafe.SystemOneRequest;
+import com.example.resumescreening.assess.AssessmentRequest;
+import com.example.resumescreening.assess.Assessor;
+import com.example.resumescreening.assess.Question;
+import com.example.resumescreening.config.ScreeningProperties.Provider;
 
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -63,12 +67,19 @@ public class ScreeningController {
 		return respond(job, screening.screen(job, loader.fromFolder(path)), format);
 	}
 
+	/** Which model screens resumes, and whether its API key is set. The web app asks once. */
+	@GetMapping("/screenings/model")
+	public ModelStatus model() {
+		Assessor assessor = screening.assessor();
+		return new ModelStatus(assessor.provider(), assessor.model(), assessor.enabled());
+	}
+
 	/**
-	 * The TypeSafe request for one resume, without calling the API: the one named {@code name}, or the first.
+	 * The request for one resume, without calling the API: the one named {@code name}, or the first.
 	 * The {@value #CACHED_HEADER} header says whether screening it would be answered from the cache.
 	 */
 	@PostMapping("/screenings/{jobId}/preview")
-	public ResponseEntity<SystemOneRequest> preview(@PathVariable String jobId,
+	public ResponseEntity<Preview> preview(@PathVariable String jobId,
 			@RequestParam(name = "files", required = false) List<MultipartFile> files,
 			@RequestParam(required = false) String path, @RequestParam(required = false) String name) {
 		JobSpec job = jobs.get(jobId);
@@ -77,7 +88,7 @@ public class ScreeningController {
 
 	/** Like {@link #preview}, for resume text that has not been saved to a file yet. */
 	@PostMapping("/screenings/{jobId}/preview-text")
-	public ResponseEntity<SystemOneRequest> previewText(@PathVariable String jobId, @RequestBody ResumeText body) {
+	public ResponseEntity<Preview> previewText(@PathVariable String jobId, @RequestBody ResumeText body) {
 		JobSpec job = jobs.get(jobId);
 		if (body.text() == null || body.text().isBlank()) {
 			throw new InvalidResumeException("Resume text is empty");
@@ -103,10 +114,21 @@ public class ScreeningController {
 		return new JobCache(screening.cachedAnswers(jobs.get(jobId)));
 	}
 
-	/** Deletes every cached answer for the job. The next screening calls Jev again for each resume. */
+	/** Deletes every cached answer for the job. The next screening asks the model again for each resume. */
 	@DeleteMapping("/screenings/{jobId}/cache")
 	public ClearedCache clearCache(@PathVariable String jobId) {
 		return new ClearedCache(screening.clearCache(jobs.get(jobId)));
+	}
+
+	public record ModelStatus(Provider provider, String model, boolean enabled) {
+	}
+
+	/**
+	 * What a preview shows: the neutral questions and state, and {@code wire}, the exact body the active model
+	 * would receive.
+	 */
+	public record Preview(Provider provider, String model, Object state, Map<String, Question> questions,
+			Object wire) {
 	}
 
 	/** Resume text sent for preview before it is saved. */
@@ -136,9 +158,12 @@ public class ScreeningController {
 			.orElseThrow(() -> new InvalidResumeException("No resume named '" + name + "'"));
 	}
 
-	private ResponseEntity<SystemOneRequest> previewOf(JobSpec job, ResumeDocument resume) {
-		SystemOneRequest request = screening.request(job, resume);
-		return ResponseEntity.ok().header(CACHED_HEADER, String.valueOf(screening.isCached(job, request))).body(request);
+	private ResponseEntity<Preview> previewOf(JobSpec job, ResumeDocument resume) {
+		AssessmentRequest request = screening.request(job, resume);
+		Assessor assessor = screening.assessor();
+		Preview preview = new Preview(assessor.provider(), assessor.model(), request.state(), request.questions(),
+				assessor.wireRequest(request));
+		return ResponseEntity.ok().header(CACHED_HEADER, String.valueOf(screening.isCached(job, request))).body(preview);
 	}
 
 	private static ResponseEntity<?> respond(JobSpec job, ScreeningReport report, String format) {

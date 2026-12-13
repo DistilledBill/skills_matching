@@ -13,14 +13,14 @@ function EditorStub() {
   return <pre data-testid="editor-state">{JSON.stringify(useLocation().state)}</pre>
 }
 
-function renderResults() {
+function renderResults(shown: ScreeningReport = report) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <Routes>
           <Route
             path="/"
-            element={<Results job={job} run={{ report, source: { kind: 'folder', path: 'x' }, ranAt: new Date() }} />}
+            element={<Results job={job} run={{ report: shown, source: { kind: 'folder', path: 'x' }, ranAt: new Date() }} />}
           />
           <Route path="/jobs/:jobId/edit" element={<EditorStub />} />
         </Routes>
@@ -156,3 +156,34 @@ describe('candidate panel docked beside the table', () => {
   })
 })
 
+
+describe('declined answers on the results page', () => {
+  it('shows a dash instead of a score, and keeps the declined reason after re-deciding', () => {
+    const first = report.candidates[0]
+    const refused: ScreeningReport = {
+      ...report,
+      candidates: [
+        {
+          ...first,
+          mustHaves: { ...first.mustHaves, backend_services: null },
+          scores: { ...first.scores, python_depth: null },
+          confidences: { ...first.confidences, python_depth: null },
+          status: 'review',
+          reasons: ['declined: Backend services', 'declined: Python depth'],
+        },
+      ],
+    }
+    renderResults(refused)
+    const row = within(screen.getByRole('table')).getAllByRole('row')[1]
+    expect(within(row).getAllByText(/\(declined\)/)).toHaveLength(2)
+    expect(row).toHaveTextContent('—')
+    expect(row).toHaveTextContent('declined: Backend services; declined: Python depth')
+
+    // A what-if change re-decides from the saved answers, and the refusals still send it to review.
+    fireEvent.change(screen.getByRole('slider', { name: /Min confidence/ }), { target: { value: '0.1' } })
+    expect(banner()).toBeInTheDocument()
+    const again = within(screen.getByRole('table')).getAllByRole('row')[1]
+    expect(again).toHaveTextContent('review')
+    expect(again).toHaveTextContent('declined: Backend services; declined: Python depth')
+  })
+})
