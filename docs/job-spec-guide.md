@@ -26,7 +26,7 @@ The spec splits the work in two:
 
 | Part of the spec | Who uses it | What it does |
 | --- | --- | --- |
-| `title`, `target_level`, `summary`, `must_haves`, `skills` (the requirement text, questions and levels) | **Jev**, the model | Decides **what the resume shows**. This is the judgment. |
+| `title`, `target_level`, `summary`, `must_haves`, `skills` (the requirement text, questions and levels) | **Jev**, the model | Decides **what the resume shows**. This is the assessment. |
 | `weight` on each skill, and `thresholds` | **The code**, in [`ScreeningPolicy`](../src/main/java/com/example/resumescreening/screening/ScreeningPolicy.java) | Decides **what that means for this job**: status, composite and rank. This is the policy. |
 
 Jev never sees the weights or thresholds. That keeps the policy readable, testable, and cheap to change.
@@ -125,13 +125,13 @@ state = {
 }
 ```
 
-Every question sees the whole state, but a question only **points at** the parts it names in backticks. In all six included specs, the only question that names `` `job.summary` `` is `domain_relevance`, weighted 0.10. So:
+Every question sees the whole state, but a question only **points at** the parts it names in backticks. (With OpenAI gpt-6-luna as the active model, this is a convention the model is asked to follow, not something the API enforces.) In all six included specs, the only question that names `` `job.summary` `` is `domain_relevance`, weighted 0.10. So:
 
 - **The summary affects at most 10% of the composite**, through one industry-relevance question.
 - **The summary never affects the must-haves**, so it can't change whether a candidate is `meets`, `review` or `missing`.
 - **Editing the summary re-asks every question.** Answers are cached by the full request, and the summary is part of every request. See [section 6](#6-what-each-change-costs).
 
-`target_level` is the seniority the role is hired at, for example `Vice President` or `Executive Director`. It is required. For now it is **context only**: no question names `` `job.target_level` ``, so Jev can see it but no answer is asked about it. To use it, add a skill whose question names it, for example "How closely does the seniority shown in `` `resume` `` match `` `job.target_level` ``?". Like the summary, editing it re-asks every question for the job.
+`target_level` is the seniority the role is hired at, for example `Vice President` or `Executive Director`. It is required. For now it is **context only**: no question names `` `job.target_level` ``, so Jev can see it but no answer is asked about it. (With OpenAI active, "names" is likewise a convention the model is asked to follow, not something the API enforces.) To use it, add a skill whose question names it, for example "How closely does the seniority shown in `` `resume` `` match `` `job.target_level` ``?". Like the summary, editing it re-asks every question for the job.
 
 Write the summary as a description of the role and its setting (industry, product, stack, what the target level means here): an opening paragraph of 2–4 sentences on the role's scope, then a "Core Responsibilities" line with 4–6 bullets, about 150–300 words in all ([`md_prod_payments`](../jobs/md_prod_payments.yaml) is an example). It is context, not a list of requirements. Put requirements in `must_haves` and `skills`, where each one gets its own answer. Leave out salary, benefits, location and equal-opportunity text: Jev can't use it, and it lengthens every request.
 
@@ -175,7 +175,7 @@ Each skill becomes one **Score**: Jev reads your levels and returns a probabilit
 
 **`weight`** is relative. The composite divides each weight by the total, so weights don't have to add up to 1, although the included specs do add up to 1.00 so each weight reads as a share. A weight of **0.20 or more** also makes a skill "heavy", which matters for `min_confidence` (see 3.4).
 
-**`question`** must make sense on its own. The id is never sent to Jev, so `skill_python_depth` tells the model nothing. The question has to say what to judge.
+**`question`** must make sense on its own. The id is never sent to Jev, so `skill_python_depth` tells the model nothing. The question has to say what to assess.
 
 **`levels`** are the answer scale. Each level should describe **one concrete situation that makes sense on its own**, such as "Owned the design of a multi-service system handling significant traffic or data volume". Avoid a word like "good", and avoid "more than the previous level". Vague or overlapping levels show up as low confidence.
 
@@ -238,7 +238,7 @@ Candidates are then **ranked by status first** (`meets`, then `review`, then `mi
 | Raise `min_confidence` | More uncertain scores go to a person |
 | Lower `min_confidence` | Fewer reviews; more trust in spread-out scores |
 
-The values in the included specs (0.80 / 0.20 / 0.45) are starting points. Tune them on resumes your recruiters have already judged (see section 7).
+The values in the included specs (0.80 / 0.20 / 0.45) are starting points. Tune them on resumes your recruiters have already assessed (see section 7).
 
 ---
 
@@ -318,7 +318,7 @@ Because every question for a resume travels in one request, changing any questio
 - **Use must-haves for true gates only.** Anything that is a matter of degree belongs in a skill.
 - **Write levels as concrete situations**, least to most, each readable on its own.
 - **Keep every criterion job-related.** Contact details are removed before Jev sees a resume, but names, schools and dates are not. Check outcomes for bias before relying on them.
-- **Calibrate on your own data.** Run 20–50 resumes your recruiters have already judged, and adjust `must_have_pass`, `must_have_fail` and `min_confidence` until the statuses match what the recruiters would decide.
+- **Calibrate on your own data.** Run 20–50 resumes your recruiters have already assessed, and adjust `must_have_pass`, `must_have_fail` and `min_confidence` until the statuses match what the recruiters would decide.
 - **Use the output to decide which resumes a person reads first**, not who gets hired.
 
 ### Included specs

@@ -1,6 +1,6 @@
 import { ApiError } from '../api'
 
-/** Explains an API failure in plain words, with the server's own detail underneath. */
+/** Explains an API failure in plain words, with the server's own detail (which names the provider) underneath. */
 export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null
   const status = error instanceof ApiError ? error.status : undefined
@@ -16,9 +16,9 @@ export function ErrorBox({ error }: { error: unknown }) {
 function headline(status: number | undefined): string {
   switch (status) {
     case 503:
-      return 'No TypeSafe API key is set, so screening is unavailable. Previews still work.'
+      return 'Screening is unavailable. Previews still work.'
     case 502:
-      return 'TypeSafe failed to answer. Try again in a moment.'
+      return 'The model failed to answer. Try again in a moment.'
     case 404:
       return 'Not found.'
     case 400:

@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.example.resumescreening.job.JobSpec;
-import com.example.resumescreening.typesafe.Question;
+import com.example.resumescreening.assess.Question;
 
 /**
  * Turns a job spec into the questions asked of every resume: one Noul per

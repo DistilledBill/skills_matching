@@ -4,10 +4,12 @@ import { api, type JobSpec } from '../api'
 import { ErrorBox } from '../components/ErrorBox'
 import { segmentColor, WeightStack } from '../components/WeightStack'
 import { fixed, humanize } from '../format'
+import { useModelName } from '../model'
 import { useResults } from '../results'
 
 export function JobsPage() {
   const queryClient = useQueryClient()
+  const model = useModelName()
   const jobs = useQuery({ queryKey: ['jobs'], queryFn: api.jobs })
   // Picks up specs edited in the IDE without restarting the app.
   const reload = useMutation({
@@ -28,7 +30,7 @@ export function JobsPage() {
           </Link>
         </div>
       </div>
-      <p className="lede">Each job spec defines what Jev judges. Pick one to screen resumes against it.</p>
+      <p className="lede">Each job spec defines what {model} assesses. Pick one to screen resumes against it.</p>
       {reload.data && (
         <div className={invalid.length ? 'error-box' : 'notice'} role="status">
           <p>

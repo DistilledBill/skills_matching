@@ -314,7 +314,7 @@ public class SpecAssistant {
 	/** Advice rather than errors: the spec is still valid without them. */
 	private static List<String> questionWarnings(String question) {
 		return question.contains("`resume`") ? List.of()
-				: List.of("The question doesn't name `resume`, so Jev may not know what to judge.");
+				: List.of("The question doesn't name `resume`, so Jev may not know what to assess.");
 	}
 
 	private static List<String> strings(JsonNode array) {

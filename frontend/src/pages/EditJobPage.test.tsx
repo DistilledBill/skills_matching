@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -21,6 +21,7 @@ function serve(put: (body: { version: string; spec: JobSpec }) => Response, stat
       calls.push({ url, method, body })
       const ok = (data: unknown) => new Response(JSON.stringify(data), { status: 200 })
       if (url === '/api/jobs') return ok([job])
+      if (url === '/api/screenings/model') return ok({ provider: 'typesafe', model: 'jev-latest', enabled: true })
       if (url === '/api/resume-folders') return ok([{ path: `${job.id}_candidates`, fileCount: 10 }])
       if (method === 'PUT') return put(body)
       if (url.endsWith('/reload')) return ok({ ...job, title: 'Edited on disk', version: 'v3' })
@@ -66,7 +67,12 @@ describe('EditJobPage', () => {
     serve((body) => new Response(JSON.stringify({ ...body.spec, version: 'v2' }), { status: 200 }))
     await user.type(await screen.findByLabelText('Target level'), ' (hybrid)')
 
-    expect(side().getByText('Paid:').closest('p')).toHaveTextContent('Paid: target level. Every resume is asked again: about 10 calls to Jev')
+    // Names the active model, which the page learns from /api/screenings/model.
+    await waitFor(() =>
+      expect(side().getByText('Paid:').closest('p')).toHaveTextContent(
+        'Paid: target level. Every resume is asked again: about 10 calls to Jev',
+      ),
+    )
     await user.click(side().getByRole('button', { name: 'Save' }))
     expect(side().getByRole('alertdialog')).toHaveTextContent('This save changes what Jev is asked (target level)')
     await user.click(side().getByRole('button', { name: 'Save anyway' }))

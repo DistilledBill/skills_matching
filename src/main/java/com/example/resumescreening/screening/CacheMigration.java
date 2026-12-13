@@ -8,7 +8,7 @@ import java.util.TreeMap;
 
 import com.example.resumescreening.job.JobSpec;
 import com.example.resumescreening.job.JobSpecRepository;
-import com.example.resumescreening.typesafe.AnswerCache;
+import com.example.resumescreening.assess.AnswerCache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,7 +21,8 @@ import org.springframework.stereotype.Component;
  * ({@code .cache/<jobId>/<key>.json}) when the app starts. An answer is matched by rebuilding the request for
  * every resume in each job's {@code <jobId>_candidates} folder with the current spec. Answers that match
  * nothing (uploads, other folders, older spec wording) are deleted. Once no flat-layout answers are left, this
- * does nothing.
+ * does nothing. Flat-layout answers only exist under the TypeSafe cache folder, so with another provider active
+ * it finds none.
  */
 @Component
 public class CacheMigration {
@@ -63,7 +64,7 @@ public class CacheMigration {
 		Map<String, Integer> moved = new TreeMap<>();
 		for (JobSpec job : jobs.all()) {
 			for (ResumeDocument resume : candidates(job)) {
-				Path answer = byKey.remove(cache.key(screening.request(job, resume)));
+				Path answer = byKey.remove(screening.cacheKey(job, resume));
 				if (answer != null) {
 					cache.adopt(answer, job.id());
 					moved.merge(job.id(), 1, Integer::sum);

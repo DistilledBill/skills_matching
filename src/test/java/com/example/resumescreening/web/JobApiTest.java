@@ -6,7 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import com.example.resumescreening.TestAnswers;
-import com.example.resumescreening.typesafe.TypeSafeClient;
+import com.example.resumescreening.assess.Assessor;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,7 +59,7 @@ class JobApiTest {
 	JsonMapper json;
 
 	@MockitoBean
-	TypeSafeClient client;
+	Assessor client;
 
 	private ObjectNode job(String id) throws Exception {
 		String body = mvc.perform(get("/api/jobs")).andReturn().getResponse().getContentAsString();

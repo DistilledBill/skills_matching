@@ -16,15 +16,19 @@ describe('StatusPill', () => {
 })
 
 describe('ErrorBox', () => {
-  it('explains a missing API key', () => {
-    render(<ErrorBox error={new ApiError(503, 'TYPESAFE_API_KEY is not set')} />)
-    expect(screen.getByRole('alert')).toHaveTextContent('No TypeSafe API key is set')
+  it('shows the server detail for a missing API key, whichever provider it names', () => {
+    const { rerender } = render(<ErrorBox error={new ApiError(503, 'TYPESAFE_API_KEY is not set')} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Screening is unavailable')
     expect(screen.getByRole('alert')).toHaveTextContent('TYPESAFE_API_KEY is not set')
+    rerender(<ErrorBox error={new ApiError(503, 'OPENAI_API_KEY is not set')} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('OPENAI_API_KEY is not set')
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/TypeSafe/i)
   })
 
-  it('explains a TypeSafe failure', () => {
-    render(<ErrorBox error={new ApiError(502, 'upstream 500')} />)
-    expect(screen.getByRole('alert')).toHaveTextContent('TypeSafe failed to answer')
+  it('shows the server detail when the model fails to answer', () => {
+    render(<ErrorBox error={new ApiError(502, 'OpenAI answered 3 of 4 questions')} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('The model failed to answer')
+    expect(screen.getByRole('alert')).toHaveTextContent('OpenAI answered 3 of 4 questions')
   })
 
   it('renders nothing without an error', () => {
@@ -36,7 +40,13 @@ describe('ErrorBox', () => {
 const preview: Preview = {
   cached: true,
   request: {
+    provider: 'typesafe',
     model: 'jev-latest',
+    wire: {
+      model: 'jev-latest',
+      state: { resume: 'Candidate C\n[email] | [phone]' },
+      questions: { skill_python_depth: { type: 'score' } },
+    },
     state: {
       job: { title: 'Senior Backend Engineer', target_level: 'Vice President', summary: 'Payments.' },
       resume: 'Candidate C\n[email] | [phone]',
@@ -66,6 +76,20 @@ describe('PreviewView', () => {
     )
   })
 
+  it('names Jev for TypeSafe and the model id for OpenAI', () => {
+    const { rerender } = render(<PreviewView preview={{ ...preview, cached: false }} />)
+    expect(screen.getByText(/Not cached: screening calls Jev/)).toBeInTheDocument()
+    expect(screen.getByText('Resume, as Jev receives it')).toBeInTheDocument()
+    rerender(
+      <PreviewView
+        preview={{ cached: false, request: { ...preview.request, provider: 'openai', model: 'gpt-6-luna' } }}
+      />,
+    )
+    expect(screen.getByText(/Not cached: screening calls gpt-6-luna/)).toBeInTheDocument()
+    expect(screen.getByText('Resume, as gpt-6-luna receives it')).toBeInTheDocument()
+    expect(screen.queryByText(/Jev/)).toBeNull()
+  })
+
   it('says whether screening would be free', () => {
     const { rerender } = render(<PreviewView preview={preview} />)
     expect(screen.getByText(/Cached: screening this is free/)).toBeInTheDocument()
@@ -73,14 +97,30 @@ describe('PreviewView', () => {
     expect(screen.getByText(/Not cached: screening calls Jev/)).toBeInTheDocument()
   })
 
-  it('shows the exact request as JSON', async () => {
+  it('shows the neutral request as JSON, without the wire body', async () => {
     render(<PreviewView preview={preview} />)
     await userEvent.click(screen.getByRole('tab', { name: 'Raw JSON' }))
-    expect(screen.getByText(/"model": "jev-latest"/)).toBeInTheDocument()
+    const raw = document.querySelector('.preview-bar + .raw pre')!
+    expect(raw.textContent).toContain('"provider": "typesafe"')
+    expect(raw.textContent).not.toContain('"wire"')
+  })
+
+  it('shows the exact request sent in a details element, pretty-printed', () => {
+    render(<PreviewView preview={preview} />)
+    const details = screen.getByText('Exact request sent').closest('details')!
+    expect(details).not.toHaveAttribute('open')
+    expect(details.querySelector('pre')!.textContent).toBe(JSON.stringify(preview.request.wire, null, 2))
   })
 })
 
 describe('Bar', () => {
+  it('shows a dash for a declined answer', () => {
+    const { container } = render(<Bar value={null} confidence={0.9} />)
+    expect(container.querySelector('.declined')).toHaveTextContent('—')
+    expect(container.querySelector('.declined')).toHaveTextContent('(declined)')
+    expect(container.querySelector('.bar-track')).toBeNull()
+  })
+
   it('puts the score inside the bar and the confidence beside it, with no tooltip', () => {
     const { container } = render(<Bar value={0.75} confidence={0.9} />)
     expect(container.querySelector('.bar-track')).toHaveTextContent('0.75')

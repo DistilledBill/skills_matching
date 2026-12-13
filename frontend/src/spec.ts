@@ -115,7 +115,7 @@ export function suggestId(title: string): string {
 /** A read-only preview of the file the server writes (JobSpecRepository.toYaml), close but not byte-exact. */
 export function specToYaml(job: JobSpec): string {
   const lines = [
-    '# Job spec for the screener. Everything the model judges comes from here;',
+    '# Job spec for the screener. Everything the model assesses comes from here;',
     '# weights and thresholds are applied in code, so editing them re-ranks from',
     '# cached answers without new API calls.',
     '',

@@ -24,7 +24,7 @@ export interface Thresholds {
 export interface JobSpec {
   id: string
   title: string
-  /** The seniority the role is hired at; sent to Jev as context. */
+  /** The seniority the role is hired at; sent to the model as context. */
   targetLevel: string
   summary: string
   mustHaves: MustHave[]
@@ -79,9 +79,10 @@ export interface CandidateResult {
   status: Status
   composite: number
   reasons: string[]
-  mustHaves: Record<string, number>
-  scores: Record<string, number>
-  confidences: Record<string, number>
+  /** A `null` value is an answer the model declined to give (OpenAI can refuse); the policy sends it to review. */
+  mustHaves: Record<string, number | null>
+  scores: Record<string, number | null>
+  confidences: Record<string, number | null>
 }
 
 export interface ScreeningReport {
@@ -102,7 +103,7 @@ export interface ResumeFile {
   size: number
 }
 
-/** A resume's text; with `redacted` it is the text Jev receives, otherwise the original with contact details. */
+/** A resume's text; with `redacted` it is the text the model receives, otherwise the original with contact details. */
 export interface ResumeContent {
   fileName: string
   name: string
@@ -118,14 +119,26 @@ export type Question =
     }
   | { type: 'score'; instructions: string; criteria: string[] }
 
-export interface SystemOneRequest {
+/** Which assessment model screens resumes (`GET /api/screenings/model`). */
+export interface ModelInfo {
+  provider: 'typesafe' | 'openai'
+  model: string
+  /** False when the provider's API key is not set: previews work, screening answers 503. */
+  enabled: boolean
+}
+
+/** What one resume would send to the model: the neutral questions, plus the provider's exact request body. */
+export interface PreviewRequest {
+  provider: ModelInfo['provider']
   model: string
   state: { job: { title: string; target_level: string; summary: string }; resume: string }
   questions: Record<string, Question>
+  /** The exact JSON body sent to the provider; its shape depends on the provider. */
+  wire: unknown
 }
 
 export interface Preview {
-  request: SystemOneRequest
+  request: PreviewRequest
   /** Whether screening this exact request is answered from the cache (no API call). */
   cached: boolean
 }
@@ -220,6 +233,8 @@ export const api = {
 
   reloadJobs: () => json<ReloadResult>('/api/jobs/reload', { method: 'POST' }),
 
+  model: fetchModel,
+
   folders: () => json<ResumeFolder[]>('/api/resume-folders'),
 
   folder: (path: string) => json<ResumeFile[]>(`/api/resume-folders/${enc(path)}`),
@@ -268,7 +283,7 @@ export const api = {
   /** How many answers are cached for the job, from any folder, upload or earlier spec version. */
   jobCache: (jobId: string) => json<{ count: number }>(`/api/screenings/${enc(jobId)}/cache`),
 
-  /** Deletes every cached answer for the job; the next screening calls Jev again. */
+  /** Deletes every cached answer for the job; the next screening calls the model again. */
   clearJobCache: (jobId: string) =>
     json<{ removed: number }>(`/api/screenings/${enc(jobId)}/cache`, { method: 'DELETE' }),
 
@@ -294,6 +309,11 @@ export const api = {
     }),
 }
 
+/** The active assessment model; it does not change while the app runs. */
+export function fetchModel(): Promise<ModelInfo> {
+  return json<ModelInfo>('/api/screenings/model')
+}
+
 /** The stored file, served inline (a PDF opens in the browser). */
 export function resumeFileUrl(folder: string, fileName: string): string {
   return `/api/resume-folders/${enc(folder)}/files/${enc(fileName)}`
@@ -305,7 +325,7 @@ function screenUrl(jobId: string, source: Source): string {
 
 async function toPreview(response: Response): Promise<Preview> {
   return {
-    request: (await response.json()) as SystemOneRequest,
+    request: (await response.json()) as PreviewRequest,
     cached: response.headers.get('X-Answer-Cached') === 'true',
   }
 }

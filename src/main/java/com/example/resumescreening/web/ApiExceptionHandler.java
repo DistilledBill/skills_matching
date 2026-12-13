@@ -1,5 +1,7 @@
 package com.example.resumescreening.web;
 
+import com.example.resumescreening.assess.AssessmentException;
+import com.example.resumescreening.assess.MissingApiKeyException;
 import com.example.resumescreening.assist.AssistException;
 import com.example.resumescreening.assist.AssistUnavailableException;
 import com.example.resumescreening.job.InvalidJobSpecException;
@@ -7,8 +9,6 @@ import com.example.resumescreening.job.JobNotFoundException;
 import com.example.resumescreening.job.JobSpecConflictException;
 import com.example.resumescreening.screening.InvalidResumeException;
 import com.example.resumescreening.screening.ResumeNotFoundException;
-import com.example.resumescreening.typesafe.MissingApiKeyException;
-import com.example.resumescreening.typesafe.TypeSafeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -73,8 +73,8 @@ class ApiExceptionHandler {
 	}
 
 	@ExceptionHandler
-	ProblemDetail typeSafeFailure(TypeSafeException ex) {
-		log.error("TypeSafe call failed", ex);
+	ProblemDetail assessmentFailure(AssessmentException ex) {
+		log.error("Assessment call failed", ex);
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, ex.getMessage());
 		if (ex.status() != null) {
 			problem.setProperty("upstreamStatus", ex.status());

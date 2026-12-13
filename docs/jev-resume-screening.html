@@ -160,6 +160,7 @@
       <li><a href="#applied">How this project applies Jev</a></li>
       <li><a href="#reading">Reading a result</a></li>
       <li><a href="#tuning">Tuning and limits</a></li>
+      <li><a href="#openai">Using OpenAI gpt-6-luna instead</a></li>
       <li><a href="#glossary">Glossary</a></li>
     </ol>
   </nav>
@@ -170,7 +171,7 @@
     <p class="tagline">Co-designed and implemented with Claude and Bill Stamatakis</p>
 
     <div class="note">
-      <strong>Where the numbers come from.</strong> Every example below is real output from <code>jev-1.13.0</code> (reached through the <code>jev-latest</code> alias) on the four original sample resumes (<code>candidate_a</code> to <code>candidate_d</code>) in <a href="../resumes/senior_backend_engineer_candidates/"><code>resumes/senior_backend_engineer_candidates/</code></a>, screened against <a href="../jobs/senior_backend_engineer.yaml"><code>jobs/senior_backend_engineer.yaml</code></a> on 2026-09-24. If you rerun it you may see small differences, especially after the alias moves to a newer model. The skill questions in that run had ids <code>comp_*</code>; they have since been renamed <code>skill_*</code>. Ids are not sent to the model, so the answers should not depend on them, but the cache treats the renamed requests as new.
+      <strong>Where the numbers come from.</strong> Every example below is real output from <code>jev-1.13.0</code> (reached through the <code>jev-latest</code> alias) on the four original sample resumes (<code>candidate_a</code> to <code>candidate_d</code>) in <a href="../resumes/senior_backend_engineer_candidates/"><code>resumes/senior_backend_engineer_candidates/</code></a>, screened against <a href="../jobs/senior_backend_engineer.yaml"><code>jobs/senior_backend_engineer.yaml</code></a> on 2026-09-24. If you rerun it you may see small differences, especially now that the alias points to <code>jev-1.14.0</code>. The skill questions in that run had ids <code>comp_*</code>; they have since been renamed <code>skill_*</code>. Ids are not sent to the model, so the answers should not depend on them, but the cache treats the renamed requests as new.
     </div>
 
     <!-- 1 -->
@@ -184,7 +185,7 @@
         <tr><th>Trained for</th><td>Responses people prefer (RLHF)</td><td>Verifiable answers such as math (RLVR)</td><td><strong>Calibrated decisions</strong> (RLCD)</td></tr>
         <tr><th>Explains itself</th><td>Yes, in prose</td><td>Yes, at length</td><td>No. Your code gives the reasons</td></tr>
         <tr><th>Speed and cost</th><td>Moderate</td><td>Slow and expensive</td><td>Fast and cheap; many questions per call</td></tr>
-        <tr><th>Good at</th><td>Writing, conversation</td><td>Multi-step problems</td><td>Quick, focused judgments that code consumes</td></tr>
+        <tr><th>Good at</th><td>Writing, conversation</td><td>Multi-step problems</td><td>Quick, focused assessments that code consumes</td></tr>
       </tbody>
     </table></div>
 
@@ -194,8 +195,8 @@
       <li><strong>Constrained.</strong> An answer is always one of the options or levels you supplied, so there is never prose to parse.</li>
       <li><strong>Stateless and shared.</strong> Everyone uses the same model weights. Jev is not fine-tuned per customer and is not trained on your requests. You adapt it to your domain only through what you send: the content, the question wording, and the answer definitions.</li>
       <li><strong>Text only.</strong> Input is a string, JSON object, or array of text. PDFs must be converted to text first, which this project does with PDFBox.</li>
-      <li><strong>Limits</strong> (jev-1.13): 64k tokens per request, of which the content plus the longest single question must fit in 32k. English works best. Pricing is per input token ($0.042 per million), and output tokens are free. One resume in this project costs about 1,200 input tokens.</li>
-      <li><strong>Model names.</strong> <code>jev-latest</code> is an alias that currently points to <code>jev-1.13.0</code>. Every response reports which model actually answered.</li>
+      <li><strong>Limits</strong> (the same for jev-1.13 and jev-1.14): 64k tokens per request, of which the content plus the longest single question must fit in 32k. English works best; TypeSafe says 1.14 has better multilingual support, without detail. Pricing is per input token ($0.042 per million), and output tokens are free. One resume in this project costs about 1,200 input tokens.</li>
+      <li><strong>Model names.</strong> <code>jev-latest</code> is an alias. It pointed to <code>jev-1.13.0</code> for the recorded run, and has pointed to <code>jev-1.14.0</code> since 2026-10-14. Every response reports which model actually answered.</li>
     </ul>
     <p>Sources: <a href="https://docs.typesafe.ai/concepts/system-one">System One</a>, <a href="https://docs.typesafe.ai/introduction/machine-learning-primer">AI primer</a>, <a href="https://docs.typesafe.ai/models">Models</a>.</p>
 
@@ -204,7 +205,7 @@
     <p>Every call is <code>POST https://api.typesafe.ai/v1/systemone</code> with three fields:</p>
 <pre><code>{
   "model": "jev-latest",
-  "state": { "...the content to judge..." },
+  "state": { "...the content to assess..." },
   "questions": {
     "my_id": {
       "type": "noul | score | choice",
@@ -214,8 +215,8 @@
   }
 }</code></pre>
     <ul>
-      <li><strong>State</strong> is the content to judge, as a string or structured JSON. Here it is <code>{ "job": {title, target_level, summary}, "resume": "&lt;redacted text&gt;" }</code>. Questions can point at parts of the state with backticked paths such as <code>`resume`</code> or <code>`job.summary`</code>.</li>
-      <li><strong>Question</strong> is one judgment about the state:
+      <li><strong>State</strong> is the content to assess, as a string or structured JSON. Here it is <code>{ "job": {title, target_level, summary}, "resume": "&lt;redacted text&gt;" }</code>. Questions can point at parts of the state with backticked paths such as <code>`resume`</code> or <code>`job.summary`</code>.</li>
+      <li><strong>Question</strong> is one assessment of the state:
         <ul>
           <li>The <strong>id</strong> (such as <code>skill_python_depth</code>) is only for your code. It is <strong>not sent to the model</strong>, so the instructions must be complete on their own.</li>
           <li><strong><code>instructions</code></strong> is the question itself. It can be a string, or an object that holds the question plus data it refers to.</li>
@@ -480,10 +481,10 @@
 
     <h3>4.3 Design choices</h3>
     <ul>
-      <li><strong>One narrow question per aspect.</strong> A single "rate this candidate 1–10" question would mix five judgments into one opaque number. Separate questions keep each answer interpretable and let you reweight them.</li>
-      <li><strong>Policy in code, judgment in Jev.</strong> Jev answers "what does this resume show?" The code decides what that means for this job. Anyone can read the rules, test them, and change them without touching a prompt.</li>
+      <li><strong>One narrow question per aspect.</strong> A single "rate this candidate 1–10" question would mix five assessments into one opaque number. Separate questions keep each answer interpretable and let you reweight them.</li>
+      <li><strong>Policy in code, assessment in Jev.</strong> Jev answers "what does this resume show?" The code decides what that means for this job. Anyone can read the rules, test them, and change them without touching a prompt.</li>
       <li><strong>One request per resume.</strong> The seven questions share the state, so they go together. This is cheaper and faster than seven calls, and gives the same answers.</li>
-      <li><strong>Cache.</strong> <a href="../src/main/java/com/example/resumescreening/typesafe/AnswerCache.java"><code>AnswerCache</code></a> stores each raw response under a hash of the full request. Weights and thresholds are not in the request, so changing them and restarting <strong>re-ranks with no API calls</strong>. Changing a question's wording or levels changes the hash, so those resumes are asked again.</li>
+      <li><strong>Cache.</strong> <a href="../src/main/java/com/example/resumescreening/assess/AnswerCache.java"><code>AnswerCache</code></a> stores each raw response under a hash of the full request. Weights and thresholds are not in the request, so changing them and restarting <strong>re-ranks with no API calls</strong>. Changing a question's wording or levels changes the hash, so those resumes are asked again.</li>
     </ul>
 
     <!-- 5 -->
@@ -545,29 +546,61 @@
     </table></div>
     <h3>Good practice</h3>
     <ul>
-      <li><strong>Calibrate on your own data.</strong> Run 20–50 resumes your recruiters have already judged, and set <code>must_have_pass</code>, <code>must_have_fail</code> and <code>min_confidence</code> so the statuses match what they would do. The values in the sample specs are starting points, not recommendations.</li>
+      <li><strong>Calibrate on your own data.</strong> Run 20–50 resumes your recruiters have already assessed, and set <code>must_have_pass</code>, <code>must_have_fail</code> and <code>min_confidence</code> so the statuses match what they would do. The values in the sample specs are starting points, not recommendations.</li>
       <li><strong>Write levels as concrete situations.</strong> Each Score level should describe one situation that makes sense on its own ("Owned the design of a multi-service system handling significant traffic"), not a word like "good". Vague or overlapping levels show up as low confidence.</li>
       <li><strong>Keep one idea per question.</strong> If a question needs "and", split it into two.</li>
-      <li><strong>Pin the model once tuned.</strong> <code>jev-latest</code> moves when TypeSafe ships a new version, and the answers behind it can shift. After tuning thresholds, set <code>typesafe.model: jev-1.13.0</code> in <code>application.yml</code> and upgrade on your own schedule. The cache includes the model name, so an upgrade re-asks everything.</li>
+      <li><strong>Pin the model once tuned.</strong> <code>jev-latest</code> moves when TypeSafe ships a new version, and the answers behind it can shift. The cache key holds the name you send, not the version that answered, so when the alias moves, cached answers keep replaying and only resumes that were never asked reach the new version. This project already holds a mix: some jobs' cached answers are from <code>jev-1.13.0</code> and others from <code>jev-1.14.0</code>. After tuning thresholds, set <code>typesafe.model</code> in <code>application.yml</code> to the version you tuned against, such as <code>jev-1.14.0</code>, and upgrade on your own schedule. Changing the name changes every cache key, so pinning or upgrading re-asks everything once.</li>
     </ul>
     <h3>Limits to keep in mind</h3>
     <ul>
       <li><strong>A typed answer is not necessarily a true one.</strong> The format is guaranteed; correctness is not. Calibration holds across many answers, not for each candidate.</li>
-      <li><strong>Jev judges only what the resume says.</strong> It can't verify claims, and it will score a well-written resume above an equally strong but terse one.</li>
+      <li><strong>Jev assesses only what the resume says.</strong> It can't verify claims, and it will score a well-written resume above an equally strong but terse one.</li>
       <li><strong>English works best.</strong> Test before screening resumes in other languages, and watch confidence.</li>
       <li><strong>Fairness.</strong> Criteria must be job-related. Contact details are removed, but names, schools and employment dates still reach the model. Check outcomes for bias before relying on them. Use the output to decide <strong>which resumes a person reads first</strong>, not who gets hired.</li>
     </ul>
 
     <!-- 7 -->
-    <h2 id="glossary">7. Glossary</h2>
+    <h2 id="openai">7. Using OpenAI gpt-6-luna instead</h2>
+    <p>The screener can ask OpenAI's Decisions API with <code>gpt-6-luna</code> in place of Jev. Set <code>SCREENING_PROVIDER=openai</code> and <code>OPENAI_API_KEY</code> and restart. One model is active at a time. The questions, the policy and the ranking stay the same, and only the model that answers changes. Its answers are cached in <code>.cache-openai/</code>, apart from Jev's <code>.cache/</code>, so the two never mix. Every number in this document is Jev's, from the recorded run, and none of it is from gpt-6-luna. For the full gpt-6-luna picture, with real numbers and a side-by-side comparison, see <a href="gpt-6-luna-resume-screening.html">gpt-6-luna and the resume screener</a>.</p>
+    <p><strong>How a question maps.</strong> The job spec doesn't change. Each question type has a counterpart:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>This project</th><th>Jev</th><th>gpt-6-luna (<code>POST https://api.openai.com/v1/decisions</code>)</th></tr></thead>
+      <tbody>
+        <tr><td>Must-have</td><td>Noul: <code>noul</code> is the probability of yes</td><td><code>predicate</code>: returns a <code>probability</code></td></tr>
+        <tr><td>Skill</td><td>Score: <code>score</code>, <code>probabilities</code>, <code>legend</code>, <code>confidence</code></td><td><code>score</code>: returns <code>score</code>, <code>confidence</code> and <code>probabilities</code> for each level</td></tr>
+      </tbody>
+    </table></div>
+    <p>The request carries the same state and question text. The questions go in as an ordered list with no names, and the answers are matched back to the question ids by their order:</p>
+<pre><code>{
+  "model": "gpt-6-luna",
+  "input": [{"role": "user", "content": [
+    {"type": "input_text", "text": "&lt;the field note&gt;"},
+    {"type": "input_json", "data": {"job": {...}, "resume": "..."}}
+  ]}],
+  "questions": [
+    {"type": "predicate", "instructions": "..."},
+    {"type": "score", "instructions": "...", "levels": [...]}
+  ]
+}</code></pre>
+    <p>To see the exact body for any resume, open <strong>Preview</strong> in the web app and read "Exact request sent". It is free and needs no key.</p>
+    <p><strong>What differs</strong></p>
+    <ul>
+      <li><strong>Field references.</strong> With Jev, a question that names <code>`resume`</code> or <code>`job.summary`</code> in backticks is pointed at that part of the state. The Decisions API has no such syntax: every question sees all of the input. So the request starts with a short note, <code>FIELD_REFERENCE_NOTE</code>, that tells the model to answer each question from the fields it names and to treat the others as background. The model follows that by convention. Nothing enforces it, so a must-have could be swayed by the job summary where Jev would ignore it. Compare the two models on your own resumes before you trust the gate. The note is part of the request, so rewording it re-asks every question.</li>
+      <li><strong>Refusals.</strong> The API can decline a single question without an HTTP error. The screener sends that candidate to <code>review</code> with the reason <code>declined: &lt;Label&gt;</code>. The refused value is left blank, and it adds 0 to the composite while its weight stays in the total.</li>
+      <li><strong>Confidence.</strong> The screener uses OpenAI's own <code>confidence</code> as it is. The docs don't say what it measures, so it may not sit on the same scale as Jev's. After the first run, look at the values and retune <code>min_confidence</code> with <strong>What-if tuning</strong>, which re-ranks from cached answers and costs nothing.</li>
+      <li><strong>Cost.</strong> Input is $0.10 per million tokens and output is free. <code>gpt-6-luna</code> is the only model the API offers.</li>
+    </ul>
+
+    <!-- 8 -->
+    <h2 id="glossary">8. Glossary</h2>
     <div class="table-wrap"><table>
       <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
       <tbody>
-        <tr><td><strong>Jev</strong></td><td>TypeSafe's System One model; <code>jev-latest</code> currently points to <code>jev-1.13.0</code></td></tr>
+        <tr><td><strong>Jev</strong></td><td>TypeSafe's System One model; <code>jev-latest</code> points to <code>jev-1.14.0</code> (it pointed to <code>jev-1.13.0</code> for the recorded run)</td></tr>
         <tr><td><strong>System One model</strong></td><td>A model that returns typed decisions and probabilities instead of text</td></tr>
         <tr><td><strong>RLCD</strong></td><td>Reinforcement learning for calibrated decisions, the method used to train Jev</td></tr>
         <tr><td><strong>Calibrated</strong></td><td>Across many answers, stated probabilities match how often things turn out true</td></tr>
-        <tr><td><strong>State</strong></td><td>The content Jev judges; here <code>{job, resume}</code></td></tr>
+        <tr><td><strong>State</strong></td><td>The content Jev assesses; here <code>{job, resume}</code></td></tr>
         <tr><td><strong>Question id</strong></td><td>Your key for an answer, never sent to the model</td></tr>
         <tr><td><strong>Noul</strong></td><td>Yes/no question; <code>noul</code> is the probability of yes</td></tr>
         <tr><td><strong>Score</strong></td><td>Question with ordered levels; <code>score</code> is the probability-weighted level</td></tr>
@@ -577,6 +610,8 @@
         <tr><td><strong>Normalized score</strong></td><td><code>score / (levels − 1)</code>, computed by this project</td></tr>
         <tr><td><strong>Composite</strong></td><td>Weighted average of normalized scores, computed by this project</td></tr>
         <tr><td><strong>Status</strong></td><td><code>meets</code> / <code>review</code> / <code>missing</code>, computed by this project from thresholds</td></tr>
+        <tr><td><strong>Refusal</strong></td><td>A gpt-6-luna answer that declines one question; the project sends that candidate to <code>review</code></td></tr>
+        <tr><td><strong>Field note</strong></td><td>The short text that opens the OpenAI request and explains the backticked-path convention</td></tr>
       </tbody>
     </table></div>
   </main>

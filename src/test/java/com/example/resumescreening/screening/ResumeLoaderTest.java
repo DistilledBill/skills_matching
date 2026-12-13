@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ResumeLoaderTest {
 
-	private final ResumeLoader loader = new ResumeLoader(new ScreeningProperties(Path.of("jobs"), Path.of("resumes")));
+	private final ResumeLoader loader = new ResumeLoader(new ScreeningProperties(Path.of("jobs"), Path.of("resumes"), null));
 
 	@Test
 	void extractsTextFromPdfUpload() throws IOException {
@@ -127,7 +127,7 @@ class ResumeLoaderTest {
 	private static ResumeLoader libraryWith(Path root) throws IOException {
 		Path folder = Files.createDirectories(root.resolve("jobs_candidates"));
 		Files.writeString(folder.resolve("candidate_t.txt"), "Candidate T\nt@example.com | (555) 201-0000\n");
-		return new ResumeLoader(new ScreeningProperties(Path.of("jobs"), root));
+		return new ResumeLoader(new ScreeningProperties(Path.of("jobs"), root, null));
 	}
 
 	private static byte[] pdf(String text) throws IOException {

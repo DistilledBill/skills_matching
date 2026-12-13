@@ -9,7 +9,7 @@ import { humanize } from './format'
 /** Skills weighted at least this much send low-confidence answers to review (ScreeningPolicy.HEAVY_WEIGHT). */
 export const HEAVY_WEIGHT = 0.2
 
-/** The weights and thresholds a ranking is computed with. Jev never sees these. */
+/** The weights and thresholds a ranking is computed with. The model never sees these. */
 export interface Policy {
   weights: Record<string, number>
   thresholds: Thresholds
@@ -33,6 +33,10 @@ export function samePolicy(a: Policy, b: Policy): boolean {
 /**
  * Re-decides one candidate from the answers already in the report. Scores in the report are normalized
  * (score / max level), so only the weights and thresholds change the outcome. Rank is left as it was.
+ *
+ * A `null` answer is one the model declined to give (OpenAI can refuse): a must-have or skill with `null`
+ * goes to review with the reason `declined: <Label>`, and nothing else is said about it. A declined skill adds 0
+ * to the composite, but its weight stays in the total. A key missing from the maps still counts as 0.
  */
 export function decide(job: JobSpec, candidate: CandidateResult, policy: Policy): CandidateResult {
   const t = policy.thresholds
@@ -40,13 +44,16 @@ export function decide(job: JobSpec, candidate: CandidateResult, policy: Policy)
   const reasons: string[] = []
 
   for (const req of job.mustHaves) {
-    const p = candidate.mustHaves[req.id] ?? 0
-    if (p < t.mustHaveFail) {
-      status = 'missing'
-      reasons.push(`not shown: ${humanize(req.id)} (${format2(p)})`)
-    } else if (p < t.mustHavePass) {
+    const p = candidate.mustHaves[req.id]
+    if (p === null) {
       status = worse(status, 'review')
-      reasons.push(`unclear: ${humanize(req.id)} (${format2(p)})`)
+      reasons.push(`declined: ${humanize(req.id)}`)
+    } else if ((p ?? 0) < t.mustHaveFail) {
+      status = 'missing'
+      reasons.push(`not shown: ${humanize(req.id)} (${format2(p ?? 0)})`)
+    } else if ((p ?? 0) < t.mustHavePass) {
+      status = worse(status, 'review')
+      reasons.push(`unclear: ${humanize(req.id)} (${format2(p ?? 0)})`)
     }
   }
 
@@ -54,10 +61,16 @@ export function decide(job: JobSpec, candidate: CandidateResult, policy: Policy)
   const totalWeight = job.skills.reduce((sum, c) => sum + weight(c.id), 0)
   let composite = 0
   for (const skill of job.skills) {
-    const normalized = candidate.scores[skill.id] ?? 0
+    const normalized = candidate.scores[skill.id]
     const confidence = candidate.confidences[skill.id] ?? 1
+    if (normalized === null) {
+      // Declined: contributes 0, but its weight is still in totalWeight.
+      status = worse(status, 'review')
+      reasons.push(`declined: ${humanize(skill.id)}`)
+      continue
+    }
     // All-zero weights would divide by zero; treat the composite as 0 instead.
-    if (totalWeight > 0) composite += (weight(skill.id) / totalWeight) * normalized
+    if (totalWeight > 0) composite += (weight(skill.id) / totalWeight) * (normalized ?? 0)
     if (weight(skill.id) >= HEAVY_WEIGHT && confidence < t.minConfidence) {
       status = worse(status, 'review')
       reasons.push(`uncertain: ${humanize(skill.id)} (conf ${format2(confidence)})`)

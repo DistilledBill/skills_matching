@@ -5,9 +5,10 @@ import java.nio.file.Path;
 
 import com.example.resumescreening.TestAnswers;
 import com.example.resumescreening.job.JobSpec;
-import com.example.resumescreening.typesafe.MissingApiKeyException;
-import com.example.resumescreening.typesafe.SystemOneRequest;
-import com.example.resumescreening.typesafe.TypeSafeClient;
+import com.example.resumescreening.assess.AssessmentRequest;
+import com.example.resumescreening.assess.Assessor;
+import com.example.resumescreening.assess.MissingApiKeyException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,7 +23,8 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -31,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Full application with only the TypeSafe HTTP call replaced. */
+/** Full application with only the assessor (the model call) replaced. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class ScreeningApiTest {
@@ -42,11 +44,16 @@ class ScreeningApiTest {
 	MockMvc mvc;
 
 	@MockitoBean
-	TypeSafeClient client;
+	Assessor client;
+
+	@BeforeEach
+	void stubAssessor() {
+		TestAnswers.stub(client);
+	}
 
 	private final JobSpec job = TestAnswers.sampleJob();
 
-	private static org.mockito.ArgumentMatcher<SystemOneRequest> resumeContaining(String text) {
+	private static org.mockito.ArgumentMatcher<AssessmentRequest> resumeContaining(String text) {
 		return request -> request != null && request.state().toString().contains(text);
 	}
 
@@ -68,7 +75,7 @@ class ScreeningApiTest {
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.detail").value(containsString("not a folder inside")));
 		mvc.perform(post(BASE + "/folder").param("path", "/etc")).andExpect(status().isBadRequest());
-		verifyNoInteractions(client);
+		verify(client, never()).evaluate(any(), any());
 	}
 
 	@Test
@@ -78,10 +85,12 @@ class ScreeningApiTest {
 	}
 
 	@Test
-	void previewBuildsRequestWithoutCallingTypeSafe() throws Exception {
+	void previewBuildsRequestWithoutCallingTheModel() throws Exception {
 		mvc.perform(post(BASE + "/preview").param("path", TestAnswers.RESUMES_FOLDER))
 			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.provider").value("typesafe"))
 			.andExpect(jsonPath("$.model").value("jev-latest"))
+			.andExpect(jsonPath("$.wire.questions.length()").value(7))
 			.andExpect(jsonPath("$.state.job.title").value("Senior Backend Engineer"))
 			.andExpect(jsonPath("$.state.job.target_level").value("Vice President"))
 			.andExpect(jsonPath("$.state.resume").value(startsWith("Candidate A\n[email] | [phone] | [link]")))
@@ -92,7 +101,7 @@ class ScreeningApiTest {
 			.andExpect(jsonPath("$.questions.skill_python_depth.type").value("score"))
 			.andExpect(jsonPath("$.questions.skill_python_depth.criteria.length()").value(5))
 			.andExpect(jsonPath("$.questions.length()").value(7));
-		verifyNoInteractions(client);
+		verify(client, never()).evaluate(any(), any());
 	}
 
 	@Test
@@ -134,7 +143,7 @@ class ScreeningApiTest {
 
 	@Test
 	void missingApiKeyIs503() throws Exception {
-		given(client.evaluate(any(), any())).willThrow(new MissingApiKeyException());
+		given(client.evaluate(any(), any())).willThrow(new MissingApiKeyException("TYPESAFE_API_KEY is not set"));
 
 		mvc.perform(post(BASE + "/folder").param("path", TestAnswers.RESUMES_FOLDER))
 			.andExpect(status().isServiceUnavailable())

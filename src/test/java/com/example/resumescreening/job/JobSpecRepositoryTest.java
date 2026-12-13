@@ -35,7 +35,7 @@ class JobSpecRepositoryTest {
 	Path jobs;
 
 	private JobSpecRepository load() {
-		return new JobSpecRepository(new ScreeningProperties(jobs, Path.of("resumes")));
+		return new JobSpecRepository(new ScreeningProperties(jobs, Path.of("resumes"), null));
 	}
 
 	private JobSpecRepository loadWith(String id, String yaml) throws IOException {
@@ -152,7 +152,7 @@ class JobSpecRepositoryTest {
 	@Test
 	void savedYamlLoadsBackToTheSameSpec() throws IOException {
 		// Round-trip every checked-in spec through the writer, in a temp folder.
-		JobSpecRepository real = new JobSpecRepository(new ScreeningProperties(Path.of("jobs"), Path.of("resumes")));
+		JobSpecRepository real = new JobSpecRepository(new ScreeningProperties(Path.of("jobs"), Path.of("resumes"), null));
 		for (JobSpec spec : real.all()) {
 			Files.writeString(jobs.resolve(spec.id() + ".yaml"), real.toYaml(spec));
 		}

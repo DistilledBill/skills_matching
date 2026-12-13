@@ -26,7 +26,7 @@ This line turns a `SystemOneRequest` into a **canonical byte string**: the same 
 
 ## What this gives the cache
 
-- **The same request always gets the same key,** however it was built. For example, `questions` is a `LinkedHashMap` filled in spec order, so reordering must-haves or skills changes the order entries are inserted. After sorting, the bytes are identical. That's why reordering is free in the spec editor's cost note.
+- **The same request always gets the same key,** however it was built. For example, `questions` is a `LinkedHashMap` filled in spec order, so reordering must-haves or skills changes the order entries are inserted. After sorting, the bytes are identical. That's why reordering is free in the spec editor's cost note. The OpenAI request sends `questions` as a list, so `OpenAiDecisionsClient` sorts them by id before sending (and maps answers back in that order). That keeps reordering free under either model.
 - **Any real change gives a different key.** Changing the title, summary, resume text, a question or its levels, a question id or the model changes the bytes, and so the SHA-256. The next screening then asks Jev again.
 
 ## What it doesn't normalise

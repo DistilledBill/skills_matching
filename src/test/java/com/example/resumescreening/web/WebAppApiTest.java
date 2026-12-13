@@ -9,8 +9,9 @@ import com.example.resumescreening.TestAnswers;
 import com.example.resumescreening.job.JobSpec;
 import com.example.resumescreening.screening.ResumeDocument;
 import com.example.resumescreening.screening.ScreeningService;
-import com.example.resumescreening.typesafe.AnswerCache;
-import com.example.resumescreening.typesafe.TypeSafeClient;
+import com.example.resumescreening.assess.AnswerCache;
+import com.example.resumescreening.assess.Assessor;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,7 +26,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -58,7 +61,12 @@ class WebAppApiTest {
 	AnswerCache cache;
 
 	@MockitoBean
-	TypeSafeClient client;
+	Assessor client;
+
+	@BeforeEach
+	void stubAssessor() {
+		TestAnswers.stub(client);
+	}
 
 	private final JobSpec job = TestAnswers.sampleJob();
 
@@ -87,7 +95,7 @@ class WebAppApiTest {
 			.andExpect(header().string(ScreeningController.CACHED_HEADER, "false"))
 			.andExpect(jsonPath("$.state.resume").value(containsString("Senior Java engineer")))
 			.andExpect(jsonPath("$.state.resume").value(not(containsString("@example.com"))));
-		verifyNoInteractions(client);
+		verify(client, never()).evaluate(any(), any());
 	}
 
 	@Test
@@ -112,7 +120,7 @@ class WebAppApiTest {
 			.andExpect(content().json(fromFile))
 			.andExpect(jsonPath("$.state.resume").value(containsString("[email] | [phone] | [link]")))
 			.andExpect(jsonPath("$.questions.length()").value(7));
-		verifyNoInteractions(client);
+		verify(client, never()).evaluate(any(), any());
 	}
 
 	@Test
@@ -129,15 +137,15 @@ class WebAppApiTest {
 			.andExpect(jsonPath("$.cached").value(0));
 
 		cache.put(TestAnswers.JOB_ID,
-				cache.key(screening.request(job, new ResumeDocument("x", "Only resume in the cache"))), "{}");
-		cache.put(TestAnswers.JOB_ID, cache.key(screening.request(job, candidate("candidate_b"))), "{}");
+				screening.cacheKey(job, new ResumeDocument("x", "Only resume in the cache")), "{}");
+		cache.put(TestAnswers.JOB_ID, screening.cacheKey(job, candidate("candidate_b")), "{}");
 
 		mvc.perform(post(BASE + "/preview").param("path", TestAnswers.RESUMES_FOLDER).param("name", "candidate_b"))
 			.andExpect(header().string(ScreeningController.CACHED_HEADER, "true"));
 		mvc.perform(post(BASE + "/cache-status").param("path", TestAnswers.RESUMES_FOLDER))
 			.andExpect(jsonPath("$.total").value(10))
 			.andExpect(jsonPath("$.cached").value(1));
-		verifyNoInteractions(client);
+		verify(client, never()).evaluate(any(), any());
 	}
 
 	@Test
@@ -157,7 +165,7 @@ class WebAppApiTest {
 		assertThat(cache.count(otherJob)).isEqualTo(otherBefore + 1);
 
 		mvc.perform(delete("/api/screenings/no_such_job/cache")).andExpect(status().isNotFound());
-		verifyNoInteractions(client);
+		verify(client, never()).evaluate(any(), any());
 	}
 
 	@Test

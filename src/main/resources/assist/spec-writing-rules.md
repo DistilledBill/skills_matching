@@ -5,16 +5,18 @@ How the spec is used:
 - A model called Jev reads one resume at a time and answers typed questions about it. It sees a
   state of {job: {title, target_level, summary}, resume} and the questions, nothing else.
 - Question ids are never sent to Jev, so every question must make complete sense on its own.
-- A question names what it judges in backticks: `resume` for the candidate's resume. Only a
+- A question names what it assesses in backticks: `resume` for the candidate's resume. Only a
   question that is really about the role's setting also names `job.summary` or
-  `job.target_level`.
+  `job.target_level`. With Jev this points the question at those parts of the state; if the
+  screener is using OpenAI instead, it is a convention the model is asked to follow, not
+  something the API enforces. Write questions the same way either way.
 - Each must-have becomes a yes/no question with fixed wording: "Does `resume` show evidence that
   the candidate meets `requirement`?". Only the requirement text changes.
 - Each skill becomes a scored question: Jev places the resume on the skill's levels.
 - Weights and thresholds are applied in code afterwards. Jev never sees them.
 
 Writing rules:
-- One idea per question or requirement. If it needs "and" to join two different judgments,
+- One idea per question or requirement. If it needs "and" to join two different assessments,
   it should probably be two.
 - Must-haves are true gates only: something a candidate either shows or doesn't. Anything that
   is a matter of degree belongs in a skill.
@@ -30,7 +32,7 @@ Writing rules:
 - Levels must not overlap: a resume should clearly fit one level better than its neighbours.
 - Pitch the levels at the role's target level: the top level describes what an outstanding
   candidate at that level would show.
-- Keep every criterion job-related. Never judge names, schools, ages, dates, gender, or
+- Keep every criterion job-related. Never assess names, schools, ages, dates, gender, or
   anything else that isn't about the work.
 - Don't repeat what an existing must-have or skill in the spec already covers.
 - Ids are snake_case: lowercase letters, digits and underscores.

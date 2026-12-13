@@ -1,8 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, type CandidateResult, type JobSpec, type Status } from '../api'
-import { Bar } from '../components/Bar'
+import { api, type CandidateResult, type JobSpec, type Status, type Thresholds } from '../api'
+import { Bar, Declined } from '../components/Bar'
 import { ErrorBox } from '../components/ErrorBox'
 import { PreviewPanel } from '../components/PreviewPanel'
 import { ResumeView } from '../components/ResumeView'
@@ -10,6 +10,7 @@ import { Splitter, usePanelWidth } from '../components/Splitter'
 import { StatusPill } from '../components/StatusPill'
 import { WhatIfPanel } from '../components/WhatIfPanel'
 import { describeSource, fixed, humanize, mustHaveBand } from '../format'
+import { useModelName } from '../model'
 import { rank, samePolicy, specPolicy, type Policy } from '../policy'
 import { useResults, type ScreeningRun } from '../results'
 
@@ -39,6 +40,7 @@ export function ResultsPage() {
 }
 
 export function Results({ job, run }: { job: JobSpec; run: ScreeningRun }) {
+  const model = useModelName()
   const [filter, setFilter] = useState<Status | 'all'>('all')
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'rank', desc: false })
   const [selected, setSelected] = useState<string | null>(null)
@@ -74,8 +76,8 @@ export function Results({ job, run }: { job: JobSpec; run: ScreeningRun }) {
           : sort.key === 'composite'
             ? c.composite
             : sort.key.startsWith('must:')
-              ? (c.mustHaves[sort.key.slice(5)] ?? 0)
-              : (c.scores[sort.key.slice(6)] ?? 0)
+              ? sortable(c.mustHaves[sort.key.slice(5)])
+              : sortable(c.scores[sort.key.slice(6)])
     return [...visible].sort((a, b) => {
       const [x, y] = [value(a), value(b)]
       const cmp = typeof x === 'string' ? x.localeCompare(String(y)) : x - (y as number)
@@ -219,21 +221,18 @@ export function Results({ job, run }: { job: JobSpec; run: ScreeningRun }) {
                       return (
                         <td key={skill.id}>
                           <Bar
-                            value={c.scores[skill.id] ?? 0}
+                            value={score(c.scores[skill.id])}
                             confidence={conf}
                             lowConfidence={conf < t.minConfidence}
                           />
                         </td>
                       )
                     })}
-                    {job.mustHaves.map((m) => {
-                      const p = c.mustHaves[m.id] ?? 0
-                      return (
-                        <td key={m.id}>
-                          <span className={`chip chip-${mustHaveBand(p, t)}`}>{fixed(p)}</span>
-                        </td>
-                      )
-                    })}
+                    {job.mustHaves.map((m) => (
+                      <td key={m.id}>
+                        <MustHaveChip p={c.mustHaves[m.id]} t={t} />
+                      </td>
+                    ))}
                     <td className="reasons">{c.reasons.join('; ') || <span className="muted">none</span>}</td>
                   </tr>
                 ))}
@@ -241,9 +240,9 @@ export function Results({ job, run }: { job: JobSpec; run: ScreeningRun }) {
             </table>
           </div>
           <p className="muted small">
-            Score (0–1) is inside each bar; the number beside it is Jev's confidence. Confidence below{' '}
+            Score (0–1) is inside each bar; the number beside it is {model}'s confidence. Confidence below{' '}
             {fixed(t.minConfidence)} is shown in amber. Select a row for details and the exact request
-            sent to Jev.
+            sent to {model}.
           </p>
         </div>
 
@@ -256,6 +255,18 @@ export function Results({ job, run }: { job: JobSpec; run: ScreeningRun }) {
       </div>
     </>
   )
+}
+
+/** A missing score counts as 0, but `null` is kept: it is an answer the model declined to give. */
+const score = (v: number | null | undefined): number | null => (v === undefined ? 0 : v)
+
+/** Declined answers sort below every real one. */
+const sortable = (v: number | null | undefined): number => (v === null ? -1 : (v ?? 0))
+
+function MustHaveChip({ p, t }: { p: number | null | undefined; t: Thresholds }) {
+  if (p === null) return <Declined />
+  const value = p ?? 0
+  return <span className={`chip chip-${mustHaveBand(value, t)}`}>{fixed(value)}</span>
 }
 
 /** How far a candidate moved from the spec's ranking under the what-if values. */
@@ -284,6 +295,7 @@ function CandidatePanel({
   candidate: CandidateResult
   onClose: () => void
 }) {
+  const model = useModelName()
   const [tab, setTab] = useState<'scores' | 'resume' | 'request'>('scores')
   const t = policy.thresholds
   useEffect(() => {
@@ -309,7 +321,7 @@ function CandidatePanel({
           Resume
         </button>
         <button role="tab" aria-selected={tab === 'request'} onClick={() => setTab('request')}>
-          What was sent to Jev
+          What was sent to {model}
         </button>
       </div>
       {tab === 'scores' ? (
@@ -327,11 +339,10 @@ function CandidatePanel({
           <h3>Must-haves</h3>
           <ul className="plain">
             {job.mustHaves.map((m) => {
-              const p = candidate.mustHaves[m.id] ?? 0
               return (
                 <li key={m.id}>
                   <span className="item-title">{humanize(m.id)}</span>
-                  <span className={`chip chip-${mustHaveBand(p, t)}`}>{fixed(p)}</span> {m.requirement}
+                  <MustHaveChip p={candidate.mustHaves[m.id]} t={t} /> {m.requirement}
                 </li>
               )
             })}
@@ -346,7 +357,7 @@ function CandidatePanel({
                 <li key={c.id}>
                   <strong>{humanize(c.id)}</strong> (weight {fixed(policy.weights[c.id] ?? 0)}):{' '}
                   <Bar
-                    value={candidate.scores[c.id] ?? 0}
+                    value={score(candidate.scores[c.id])}
                     confidence={conf}
                     lowConfidence={conf < t.minConfidence}
                   />
