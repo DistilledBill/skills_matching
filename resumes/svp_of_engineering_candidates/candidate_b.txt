@@ -1,0 +1,27 @@
+Candidate B
+b.candidate@example.com | (555) 610-2238 | linkedin.com/in/cand-b
+
+SUMMARY
+VP of Engineering with 18 years in fintech and consumer lending. Leads a multi-layered engineering organization and is accountable for platform reliability and revenue targets for the lending business.
+
+EXPERIENCE
+VP of Engineering, Lumora Lending (consumer and small-business lending platform) — 2020–present
+- Head of Engineering for the lending platform, reporting to the CEO: 3 directors, 12 engineering managers, 140 engineers across origination, underwriting, servicing, and data.
+- Accountable, with the CFO, for the lending platform's revenue plan; launched a small-business line of credit that reached $40M in annual revenue in its second year.
+- Owned the architecture of the loan origination and servicing platform; chose an event-driven design on GCP and led the move off a vendor servicing system, meeting state lending and CFPB examination requirements.
+- Partner with the VP of Product and Head of Design on quarterly planning for the consumer and small-business products.
+- Rolled out GitHub Copilot to the servicing team as a pilot, measured its effect on cycle time, and recommended a wider rollout that is now under review.
+
+Director of Engineering, Lumora Lending — 2016–2020
+- Led origination engineering (4 managers, 35 engineers); cut application decision time from 2 days to 6 minutes.
+
+Engineering Manager, Pennywise (personal finance app) — 2012–2016
+- Managed the accounts aggregation team (10 engineers).
+
+Software Engineer, Atlas Insurance Systems — 2007–2012
+
+EDUCATION
+B.S. Computer Engineering
+
+SKILLS
+Engineering management, event-driven architecture, GCP, Go, Java, PostgreSQL, BigQuery, regulatory exams

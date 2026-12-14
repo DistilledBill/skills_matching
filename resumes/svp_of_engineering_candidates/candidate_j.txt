@@ -1,0 +1,27 @@
+Candidate J
+j.candidate@example.com | (555) 610-1749 | linkedin.com/in/cand-j
+
+SUMMARY
+Engineering leader who moved from software engineering into product leadership. Currently SVP of Product for commercial banking at a digital banking vendor, with an engineering management background.
+
+EXPERIENCE
+SVP of Product, Commercial Banking, Brightvault (digital banking platform for banks) — 2021–present
+- Own the commercial banking product line (cash management, positive pay, ACH, wires) and its P&L: $70M in annual revenue across 85 bank clients.
+- Lead 9 product managers and 4 designers; partner with the VP of Engineering, whose 80 engineers build the product.
+- Set the product strategy and roadmap with the CEO and Chief Revenue Officer; joined key client renewals and executive briefings.
+- Sponsored an AI-assisted fraud alert feature for positive pay; engineering designed and built it.
+
+Director of Engineering, Brightvault — 2016–2021
+- Led commercial banking engineering: 3 engineering managers and 30 engineers.
+- Contributed to the platform's move to microservices; the Chief Architect made the final calls.
+
+Engineering Manager, Brightvault — 2012–2016
+- Managed the ACH and wires team (8 engineers).
+
+Software Engineer, Ironwood Treasury Systems — 2006–2012
+
+EDUCATION
+B.S. Computer Science
+
+SKILLS
+Product strategy, commercial banking, treasury management, pricing, Java, SQL

@@ -1,0 +1,30 @@
+Candidate A
+a.candidate@example.com | (555) 610-4471 | linkedin.com/in/cand-a
+
+SUMMARY
+Engineering executive with 22 years in financial software, the last 8 as the senior-most engineering leader of a digital banking platform sold to banks and credit unions for their retail and business customers. Owns engineering P&L and client retention targets alongside the CPTO.
+
+EXPERIENCE
+SVP of Engineering, Corvane Digital (digital banking platform, B2B2C) — 2019–present
+- Senior-most engineering leader for the platform used by 140 bank and credit union clients serving 21 million consumer and 900,000 business end users. Report to the CPTO; member of the executive leadership team.
+- Lead an organization of 520 engineers: 6 directors, 31 engineering managers, and a principal engineering group, split across retail banking, commercial banking (cash management, ACH and wire origination, entitlements), shared platform, and SRE.
+- Final decision-maker for platform architecture: moved the monolith to a multi-tenant, cell-based architecture on AWS with per-client data isolation, which passed FFIEC and SOC 2 Type II reviews and let the commercial and retail lines release independently.
+- Own a $96M engineering budget and share the platform P&L with the GM of Commercial Banking; client gross retention rose from 92% to 97% over three years, in part because release-related incidents fell 70%.
+- Co-own the multi-year roadmap with the SVP of Product and the VP of Design; run the quarterly portfolio review that sets priorities across both banking segments.
+- Set organization-wide AI strategy: an AI-assisted delivery program adopted by all 58 teams (coding assistants, AI test generation, AI-drafted change records for bank client audits), and an AI-powered transaction categorization and cash-flow forecasting feature now sold to 60 commercial clients.
+- Personally designed and prototyped the "software factory": a shared pipeline in which LLM agents draft unit and contract tests, review pull requests against our compliance checklist, and summarize changes for client release notes. Wrote the first version of the review agent and still maintain its evaluation suite.
+- Brief bank client CIOs and CISOs on major incidents and platform direction; present to the board's technology and risk committee twice a year.
+
+VP of Engineering, Corvane Digital — 2015–2019
+- Led retail banking engineering (3 directors, 14 managers, 160 engineers): mobile and web banking, bill pay, P2P payments.
+
+Director of Engineering, Halberd Core Systems (core banking software) — 2010–2015
+- Ran the deposits and lending engineering group (5 managers, 48 engineers).
+
+Senior Software Engineer to Engineering Manager, Ledgerline (payments processor) — 2004–2010
+
+EDUCATION
+B.S. Computer Science, State University
+
+SKILLS
+Engineering leadership, multi-tenant SaaS architecture, AWS, Java, Kotlin, Python, Kafka, PostgreSQL, PCI DSS, SOC 2, FFIEC, LLM tooling and evaluation
