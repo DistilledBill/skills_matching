@@ -1,0 +1,27 @@
+Candidate C
+c.candidate@example.com | (555) 610-7795 | linkedin.com/in/cand-c
+
+SUMMARY
+CTO and engineering executive from B2B SaaS. Has run engineering for a revenue-generating platform end to end and built AI developer tooling by hand. No banking background; most recent platform serves logistics and retail customers.
+
+EXPERIENCE
+CTO, Freightwise (supply chain SaaS, $210M ARR) — 2021–present
+- Senior-most technology leader; 4 VPs and directors, 22 managers, 260 engineers across the shipper platform, carrier network, data, and infrastructure.
+- Final decision-maker for architecture across three interconnected platforms; led the consolidation onto a shared event backbone and a single identity and permissions service.
+- Member of the executive team with shared ownership of ARR and net revenue retention targets; NRR rose from 104% to 118% after the platform consolidation.
+- Peer to the CPO and Chief Design Officer; together we set the annual product and engineering strategy for both customer segments.
+- Set company-wide direction for AI: every team uses AI coding assistants, and AI route-exception prediction is now a paid add-on.
+- Personally built the internal "agent workbench": a platform used by 30 teams in which coding agents open pull requests from tickets, run the test suite, and request human review. Wrote its orchestration service in Python and its evaluation harness.
+
+VP of Engineering, Freightwise — 2017–2021
+- Led platform engineering (3 directors, 90 engineers).
+
+Engineering Manager to Director, ShopGrid (e-commerce platform) — 2010–2017
+
+Software Engineer, various startups — 2005–2010
+
+EDUCATION
+M.S. Computer Science
+
+SKILLS
+Distributed systems, Kubernetes, AWS, Python, TypeScript, Kafka, LLM agents, evaluation design

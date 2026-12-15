@@ -1,0 +1,24 @@
+Candidate H
+h.candidate@example.com | (555) 610-4096 | linkedin.com/in/cand-h
+
+SUMMARY
+Head of Engineering and co-founder at an embedded-finance startup. Hands-on builder of AI developer tooling. Has run a small engineering organization and owned the business line it served.
+
+EXPERIENCE
+Co-founder and Head of Engineering, Tallyset (embedded business banking APIs) — 2020–present
+- Senior-most engineering leader; built the team from 2 to 45 engineers, with 3 engineering managers reporting to me.
+- Own the architecture of the platform that lets software companies offer business accounts, cards, and payouts to their customers through two sponsor banks; designed the multi-bank ledger and the compliance event pipeline used in our bank partner audits.
+- Also serve as GM of the payouts product: own its P&L ($6M revenue, profitable since 2023) and its pricing.
+- Work daily with our two product managers and the designer on the roadmap.
+- Personally built our AI software factory: an agent pipeline that turns tickets into draft pull requests, generates contract tests against bank partner sandboxes, and flags compliance-relevant changes. All three teams ship through it; I wrote most of the orchestration and maintain the prompts and evaluations.
+
+Staff Engineer, Northpay (payments API) — 2015–2020
+- Tech lead for the payouts API; designed idempotency and reconciliation.
+
+Software Engineer, Northpay — 2011–2015
+
+EDUCATION
+B.S. Computer Science
+
+SKILLS
+Python, Go, TypeScript, PostgreSQL, AWS, banking-as-a-service, LLM agents, CI/CD

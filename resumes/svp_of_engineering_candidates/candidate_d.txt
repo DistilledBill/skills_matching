@@ -1,0 +1,26 @@
+Candidate D
+d.candidate@example.com | (555) 610-3302 | linkedin.com/in/cand-d
+
+SUMMARY
+Director of Engineering at a large regional bank, leading the teams that build the consumer mobile and online banking apps. 16 years in banking technology.
+
+EXPERIENCE
+Director of Engineering, Consumer Digital, Pinecrest Bank — 2019–present
+- Lead 4 engineering managers and 42 engineers building the consumer mobile app (iOS, Android) and online banking site, reporting to the VP of Digital Channels.
+- Deliver features from the digital product roadmap: mobile check deposit, card controls, Zelle integration, and the redesigned account dashboard.
+- Work within the bank's enterprise architecture standards; propose designs to the architecture review board, which approves major changes.
+- Improved release frequency from quarterly to every two weeks and reduced severity-1 incidents by 45%.
+- Track team delivery with velocity, on-time delivery, and defect escape rate.
+- Encouraged engineers to try AI coding assistants once the bank approved them; uses one myself for code reviews and prototypes.
+
+Engineering Manager, Pinecrest Bank — 2014–2019
+- Managed the online banking team (11 engineers).
+
+Senior Software Engineer, Pinecrest Bank — 2010–2014
+- Built Java services for account and transaction history.
+
+EDUCATION
+B.S. Information Systems
+
+SKILLS
+Mobile engineering, Java, Swift, Kotlin, Agile delivery, banking compliance (GLBA, ADA accessibility)

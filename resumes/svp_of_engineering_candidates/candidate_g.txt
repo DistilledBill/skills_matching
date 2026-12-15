@@ -1,0 +1,27 @@
+Candidate G
+g.candidate@example.com | (555) 610-8817 | linkedin.com/in/cand-g
+
+SUMMARY
+Engineering executive with 26 years in banking software, including 9 as the head of engineering for a core and digital banking vendor. Track record of scaling regulated platforms and keeping large bank clients.
+
+EXPERIENCE
+SVP and Head of Engineering, Meridian Financial Software (core and digital banking vendor) — 2015–2025
+- Senior-most engineering leader for core banking, online and mobile banking, and treasury management products used by 300 community and regional banks; reported to the CEO.
+- Led 680 engineers and QA staff through 7 directors and 38 managers in four locations.
+- Owned the architecture of the product suite; set the direction for moving the core from batch to real-time processing and for the shared API layer used by both retail and commercial banking products.
+- Held the engineering cost budget ($110M) and, with the Chief Revenue Officer, accountability for renewal rates of the top 50 bank clients; renewals stayed above 95% across the decade.
+- Joined the CEO and Chief Product Officer in setting the three-year product strategy; ran the joint product and engineering steering committee.
+- Represented engineering in client executive briefings, regulator examinations of client banks, and post-incident reviews.
+
+VP of Engineering, Meridian Financial Software — 2009–2015
+- Led the digital banking division (4 directors, 200 engineers).
+
+Director of Development, Statewide Data Services (bank processor) — 2003–2009
+
+Programmer Analyst to Development Manager, First Harbor Bank — 1999–2003
+
+EDUCATION
+B.S. Mathematics; MBA
+
+SKILLS
+Core banking, treasury management, COBOL modernization, Java, .NET, Oracle, IBM z/OS, SOC 1 and SOC 2, FFIEC

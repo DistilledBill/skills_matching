@@ -1,0 +1,24 @@
+Candidate E
+e.candidate@example.com | (555) 610-9154 | linkedin.com/in/cand-e
+
+SUMMARY
+Distinguished Engineer with 20 years designing high-volume payment and banking systems. Individual contributor who shapes architecture across teams; prefers technical depth to people management.
+
+EXPERIENCE
+Distinguished Engineer, Ardent Bank Technology — 2018–present
+- Principal technical voice on the real-time payments and core ledger programs; write the architecture proposals that the CTO and VP of Platform approve.
+- Designed the double-entry ledger service that processes 40 million postings a day, including its reconciliation and idempotency model.
+- Contributed to the cloud migration architecture for the commercial treasury platform; authored the data residency and encryption design reviewed by regulators.
+- Mentor 15 staff and senior engineers; no direct reports.
+- Built personal tooling with LLM APIs: a script that generates property-based tests for ledger invariants, and an internal Slack bot that answers questions about our architecture decision records. Shared both on the engineering blog.
+
+Principal Engineer, Clearbridge Payments — 2011–2018
+- Led the technical design of ACH and wire processing; on-call escalation point for settlement incidents.
+
+Senior Software Engineer, Clearbridge Payments — 2006–2011
+
+EDUCATION
+M.S. Computer Science
+
+SKILLS
+Distributed ledgers, Java, Rust, Kafka, PostgreSQL, ISO 20022, FedNow, LLM APIs, property-based testing

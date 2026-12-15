@@ -1,0 +1,27 @@
+Candidate F
+f.candidate@example.com | (555) 610-5560 | linkedin.com/in/cand-f
+
+SUMMARY
+AI-first engineering leader passionate about transformation at scale. Has led high-performing teams at consumer internet companies and believes AI will redefine how software gets built.
+
+EXPERIENCE
+VP of Engineering, Streamly (consumer video streaming) — 2021–present
+- Lead engineering for the playback and content discovery experience: 2 senior directors, 9 managers, 110 engineers, reporting to the SVP of Engineering.
+- Drove an AI-first culture across the organization; championed GenAI adoption and evangelized AI everywhere.
+- Delivered 98% of roadmap commitments on time for three consecutive years.
+- Collaborated with product partners on the annual planning cycle.
+- Improved developer experience scores by 22 points.
+
+Senior Director of Engineering, Streamly — 2018–2021
+- Led the recommendations and search teams (5 managers, 50 engineers).
+
+Engineering Manager, Socialhub (social media) — 2013–2018
+- Managed the news feed ranking team.
+
+Software Engineer, Socialhub — 2009–2013
+
+EDUCATION
+B.S. Computer Science
+
+SKILLS
+Leadership, AI transformation, culture building, Scala, Python, Spark, AWS
