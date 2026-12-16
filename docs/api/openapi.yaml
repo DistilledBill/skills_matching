@@ -1,0 +1,1510 @@
+openapi: 3.1.0
+
+info:
+  title: Resume screening API
+  version: 0.0.1-SNAPSHOT
+  description: |
+    Ranks resumes against a YAML job spec. One request per resume goes to the active model (TypeSafe's Jev,
+    the default, or OpenAI's `gpt-6-luna`); the model only answers typed questions about the resume. Weights,
+    thresholds, status and ranking are computed in Java.
+
+    Everything is under `/api`. This document covers the REST API the web app uses.
+
+    ## Conventions
+
+    - **JSON is camelCase** (`targetLevel`, `mustHaves`). The job spec files on disk are snake_case YAML; the
+      API is not. The only snake_case you will see is inside the model request that a preview echoes
+      (`state.job.target_level`), which is the exact text sent to the model.
+    - **Errors** are RFC 9457 problem details (`application/problem+json`) with `title`, `status`, `detail` and
+      `instance`. A few add a field: `errors` (every problem with a job spec) or `upstreamStatus` (what the
+      model's API answered).
+    - **Job ids** are the spec's file name without `.yaml`. They may use letters, digits, `_` and `-`.
+    - **There is no authentication.** Saving a job spec writes `jobs/<id>.yaml` on the server, so put the app
+      behind authentication before exposing it beyond localhost.
+    - **Calls that cost money** are marked **Paid** below: screening (one model request per resume that is not
+      already cached) and the `/api/assist/*` suggestions (one Claude request, two if the first answer breaks
+      the spec rules). Everything else is free, including previews.
+    - **Caching.** A screening request that matches a cached answer exactly makes no model call. See
+      `docs/cache-key.md` for what is in the cache key. Weights and thresholds are not, so editing them
+      re-ranks for free.
+    - **Without an API key** the app still starts. Job and resume endpoints and previews work. Screening
+      answers 503 (naming the missing variable), and the assist endpoints answer 503.
+
+    ## Resume files
+
+    Resumes are `.txt`, `.md` or `.pdf`. Uploads are limited to 10 MB per file and 50 MB per request. Before a
+    resume reaches the model, emails, phone numbers and GitHub/LinkedIn links are replaced with `[email]`,
+    `[phone]` and `[link]`. Endpoints that return resume text redact it by default (`redacted=true`).
+
+servers:
+  - url: http://localhost:8080
+    description: Default local server (`./mvnw spring-boot:run`)
+  - url: http://localhost:5173
+    description: Vite dev server for the web app; it proxies `/api` to port 8080
+
+tags:
+  - name: Jobs
+    description: Job specs, one per `jobs/<id>.yaml` file.
+  - name: Screenings
+    description: Screen resumes against a job, preview what would be sent, and manage the answer cache.
+  - name: Resumes
+    description: The resume library under `resumes/`, and text extraction for uploads.
+  - name: Assist
+    description: Claude suggestions for the job spec editor. Needs `ANTHROPIC_API_KEY`.
+
+paths:
+  /api/jobs:
+    get:
+      tags: [Jobs]
+      operationId: listJobs
+      summary: List job specs
+      description: Every loaded job spec, each with the `version` a save must send back.
+      responses:
+        "200":
+          description: The loaded specs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VersionedJobSpec"
+    post:
+      tags: [Jobs]
+      operationId: createJob
+      summary: Create a job spec
+      description: |
+        Writes `jobs/<id>.yaml` and creates the empty folder `resumes/<id>_candidates/`. The `id` in the body
+        becomes the file name, so it must be new, both in the app and on disk.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobSpec"
+            example:
+              id: demo_job
+              title: Demo
+              targetLevel: Senior
+              summary: One paragraph describing the role.
+              mustHaves: []
+              skills:
+                - id: python_depth
+                  weight: 1.0
+                  question: How deep is the Python experience described in `resume`?
+                  levels:
+                    - No Python
+                    - Used Python occasionally
+                    - Built and owned Python services
+              thresholds:
+                mustHavePass: 0.7
+                mustHaveFail: 0.3
+                minConfidence: 0.5
+      responses:
+        "201":
+          description: Created.
+          headers:
+            Location:
+              description: Path of the new job, for example `/api/jobs/demo_job`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionedJobSpec"
+        "400":
+          $ref: "#/components/responses/InvalidSpec"
+        "409":
+          description: A job spec with this id already exists.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/jobs/{id}:
+    put:
+      tags: [Jobs]
+      operationId: updateJob
+      summary: Save a job spec
+      description: |
+        Replaces the spec's file. `version` must be the one the editor loaded. If the file on disk has changed
+        since then (for example edited by hand in an IDE), nothing is written and the answer is 409. The `id`
+        inside `spec` is ignored; the path decides which job is saved.
+
+        Saving rewrites the file with the standard header and section comments. Other hand-written comments
+        are lost.
+      parameters:
+        - $ref: "#/components/parameters/JobIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateJob"
+      responses:
+        "200":
+          description: Saved. The new version is in the body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionedJobSpec"
+        "400":
+          $ref: "#/components/responses/InvalidSpec"
+        "404":
+          $ref: "#/components/responses/JobNotFound"
+        "409":
+          description: The file on disk no longer matches `version`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/jobs/{id}/reload:
+    post:
+      tags: [Jobs]
+      operationId: reloadJob
+      summary: Reload one job spec from disk
+      description: Re-reads `jobs/<id>.yaml`. An invalid file is rejected and the version already loaded stays.
+      parameters:
+        - $ref: "#/components/parameters/JobIdPath"
+      responses:
+        "200":
+          description: The spec as now loaded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionedJobSpec"
+        "400":
+          $ref: "#/components/responses/InvalidSpec"
+        "404":
+          $ref: "#/components/responses/JobNotFound"
+
+  /api/jobs/reload:
+    post:
+      tags: [Jobs]
+      operationId: reloadJobs
+      summary: Reload every job spec from disk
+      description: |
+        Valid files replace what is loaded, new files are added, and specs whose file is gone are dropped. An
+        invalid file is reported under `errors` and its loaded version, if any, stays.
+      responses:
+        "200":
+          description: What changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReloadResult"
+              example:
+                loaded: [senior_backend_engineer, technical_product_owner]
+                removed: []
+                errors: {}
+
+  /api/screenings/model:
+    get:
+      tags: [Screenings]
+      operationId: getModel
+      summary: Which model screens resumes
+      description: |
+        The provider is chosen at startup (`SCREENING_PROVIDER`) and does not change while the app runs.
+        `enabled` is false when that provider's API key is not set.
+      responses:
+        "200":
+          description: The active model.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelStatus"
+              example:
+                provider: typesafe
+                model: jev-latest
+                enabled: true
+
+  /api/screenings/{jobId}:
+    post:
+      tags: [Screenings]
+      operationId: screenUploads
+      summary: Screen uploaded resumes
+      description: |
+        **Paid.** One model request per resume that has no cached answer. Requests run in parallel, capped by
+        `typesafe.max-concurrent` / `openai.max-concurrent`.
+
+        Candidates are ranked by status first (`meets`, then `review`, then `missing`), then by composite
+        score, highest first.
+
+        Send each resume as a `files` part. Limits: 10 MB per file, 50 MB per request.
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+        - $ref: "#/components/parameters/Format"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  description: One part per resume (`.txt`, `.md` or `.pdf`).
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        "200":
+          $ref: "#/components/responses/ScreeningResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/JobNotFound"
+        "502":
+          $ref: "#/components/responses/ModelFailed"
+        "503":
+          $ref: "#/components/responses/MissingKey"
+
+  /api/screenings/{jobId}/folder:
+    post:
+      tags: [Screenings]
+      operationId: screenFolder
+      summary: Screen a folder of resumes
+      description: |
+        **Paid.** Like screening uploads, for a folder inside the server's `resumes/` directory. The folder is
+        not searched recursively.
+
+        `path` is resolved inside `resumes/`. Paths that leave it (`..`, absolute paths, symlinks) are
+        rejected with 400. A blank `path` means `resumes/` itself, which holds no resumes, so it is also a 400.
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+        - $ref: "#/components/parameters/Format"
+      requestBody:
+        required: true
+        description: "`path` may also be sent in the query string."
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/FolderPath"
+            example:
+              path: senior_backend_engineer_candidates
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/FolderPath"
+      responses:
+        "200":
+          $ref: "#/components/responses/ScreeningResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/JobNotFound"
+        "502":
+          $ref: "#/components/responses/ModelFailed"
+        "503":
+          $ref: "#/components/responses/MissingKey"
+
+  /api/screenings/{jobId}/preview:
+    post:
+      tags: [Screenings]
+      operationId: previewResume
+      summary: Preview the request for one resume
+      description: |
+        Builds the request that screening would send for one resume, without calling any API. Free.
+
+        Name the resume with `name` (the file name without its extension), or the first resume is used. Give
+        the resumes as uploaded `files`, or as a folder `path`; if both are missing the folder is `resumes/`
+        itself and the answer is 400.
+
+        The `X-Answer-Cached` response header says whether screening this resume would be answered from the
+        cache.
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SourceAndName"
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                path:
+                  type: string
+                  description: Folder inside `resumes/`.
+                name:
+                  type: string
+                  description: Which resume to preview, without extension. The first one when left out.
+            example:
+              path: senior_backend_engineer_candidates
+              name: candidate_a
+      responses:
+        "200":
+          $ref: "#/components/responses/PreviewResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/JobNotFound"
+
+  /api/screenings/{jobId}/preview-text:
+    post:
+      tags: [Screenings]
+      operationId: previewText
+      summary: Preview the request for pasted resume text
+      description: Like the preview above, for resume text that has not been saved to a file. Free.
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResumeText"
+            example:
+              name: candidate_x
+              text: "Candidate X\nBackend engineer with 9 years of Python..."
+      responses:
+        "200":
+          $ref: "#/components/responses/PreviewResult"
+        "400":
+          description: The text is empty.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/JobNotFound"
+
+  /api/screenings/{jobId}/cache-status:
+    post:
+      tags: [Screenings]
+      operationId: getCacheStatus
+      summary: How many resumes are already cached
+      description: |
+        For each resume, whether this exact request already has a cached answer. A resume that does is
+        screened without a model call, so `total - cached` is the number of model requests a run would make.
+        Free.
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/Source"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/FolderPath"
+      responses:
+        "200":
+          description: Counts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CacheStatus"
+              example:
+                total: 10
+                cached: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/JobNotFound"
+
+  /api/screenings/{jobId}/cache:
+    get:
+      tags: [Screenings]
+      operationId: getJobCache
+      summary: How many answers are cached for a job
+      description: |
+        Counts every answer in the job's cache folder, from any resume folder, upload or earlier version of the
+        spec. Only the active model's cache is counted.
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: The count.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobCache"
+              example:
+                count: 12
+        "404":
+          $ref: "#/components/responses/JobNotFound"
+    delete:
+      tags: [Screenings]
+      operationId: clearJobCache
+      summary: Clear a job's cached answers
+      description: |
+        Deletes every cached answer for this job (for the active model). The next screening asks the model
+        again for each resume. Other jobs are untouched. Not needed after editing a spec: changed questions
+        are simply not found in the cache. Use it to reclaim the space of answers that no longer match.
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: How many answers were removed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClearedCache"
+              example:
+                removed: 12
+        "404":
+          $ref: "#/components/responses/JobNotFound"
+
+  /api/resume-folders:
+    get:
+      tags: [Resumes]
+      operationId: listResumeFolders
+      summary: List resume folders
+      description: Folders directly under `resumes/` (hidden folders left out) and how many supported resumes each holds.
+      responses:
+        "200":
+          description: The folders, sorted by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResumeFolder"
+              example:
+                - path: senior_backend_engineer_candidates
+                  fileCount: 10
+                - path: technical_product_owner_candidates
+                  fileCount: 10
+
+  /api/resume-folders/{folder}:
+    get:
+      tags: [Resumes]
+      operationId: listResumeFolder
+      summary: List the resumes in a folder
+      parameters:
+        - $ref: "#/components/parameters/FolderPath"
+      responses:
+        "200":
+          description: Supported resume files directly inside the folder, sorted by file name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResumeFile"
+              example:
+                - fileName: candidate_a.txt
+                  name: candidate_a
+                  format: txt
+                  size: 1050
+        "400":
+          description: The folder does not exist inside `resumes/`, or the path leaves it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/resume-folders/{folder}/resumes/{fileName}:
+    get:
+      tags: [Resumes]
+      operationId: getResumeText
+      summary: Read one resume's text
+      description: PDFs are extracted to text.
+      parameters:
+        - $ref: "#/components/parameters/FolderPath"
+        - $ref: "#/components/parameters/FileName"
+        - $ref: "#/components/parameters/Redacted"
+      responses:
+        "200":
+          description: The resume text.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResumeContent"
+              example:
+                fileName: candidate_a.txt
+                name: candidate_a
+                format: txt
+                text: "Candidate A\n[email] | [phone] | [link]\n\nSUMMARY\nBackend engineer with 9 years building Python services..."
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          description: No such resume in the folder.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/resume-folders/{folder}/files/{fileName}:
+    get:
+      tags: [Resumes]
+      operationId: getResumeFile
+      summary: Download the stored resume file
+      description: The file byte for byte, shown inline so a PDF opens in the browser. Never redacted.
+      parameters:
+        - $ref: "#/components/parameters/FolderPath"
+        - $ref: "#/components/parameters/FileName"
+      responses:
+        "200":
+          description: The file.
+          headers:
+            Content-Disposition:
+              description: '`inline; filename="<fileName>"`'
+              schema:
+                type: string
+            X-Content-Type-Options:
+              description: Always `nosniff`.
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            text/markdown:
+              schema:
+                type: string
+                format: binary
+            text/plain:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          description: No such resume in the folder.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/resumes/text:
+    post:
+      tags: [Resumes]
+      operationId: extractResumeTexts
+      summary: Extract text from uploaded resumes
+      description: Reads the uploads without saving them. PDFs are extracted to text.
+      parameters:
+        - $ref: "#/components/parameters/Redacted"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        "200":
+          description: One entry per upload, in the order sent.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResumeContent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/assist:
+    get:
+      tags: [Assist]
+      operationId: getAssistStatus
+      summary: Whether Claude suggestions are available
+      responses:
+        "200":
+          description: "`enabled` is false until `ANTHROPIC_API_KEY` is set."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistStatus"
+              example:
+                enabled: true
+                model: claude-sonnet-5
+
+  /api/assist/summary:
+    post:
+      tags: [Assist]
+      operationId: suggestSummary
+      summary: Suggest a job summary
+      description: |
+        **Paid.** Uses `draft` and `hint` (a description of the role). Resumes are never sent to Claude, only
+        the draft spec.
+      requestBody:
+        $ref: "#/components/requestBodies/AssistRequest"
+      responses:
+        "200":
+          description: A summary of at most 400 words.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SummarySuggestion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "502":
+          $ref: "#/components/responses/AssistFailed"
+        "503":
+          $ref: "#/components/responses/AssistUnavailable"
+
+  /api/assist/skill-question:
+    post:
+      tags: [Assist]
+      operationId: suggestSkillQuestion
+      summary: Suggest or improve a skill's question
+      description: |
+        **Paid.** Uses `draft`, `index` (which skill, 0-based, required) and `hint`. When the skill already has
+        a question, Claude is asked for an improvement, and a suggestion that repeats the current text comes
+        back with a warning.
+      requestBody:
+        $ref: "#/components/requestBodies/AssistRequest"
+      responses:
+        "200":
+          description: A question.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionSuggestion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "502":
+          $ref: "#/components/responses/AssistFailed"
+        "503":
+          $ref: "#/components/responses/AssistUnavailable"
+
+  /api/assist/skill-levels:
+    post:
+      tags: [Assist]
+      operationId: suggestSkillLevels
+      summary: Suggest or improve a skill's levels
+      description: |
+        **Paid.** Uses `draft`, `index` (which skill, 0-based, required) and `count` (how many levels, 5 when
+        left out; a spec allows 2 to 10).
+      requestBody:
+        $ref: "#/components/requestBodies/AssistRequest"
+      responses:
+        "200":
+          description: Levels, least to most.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LevelsSuggestion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "502":
+          $ref: "#/components/responses/AssistFailed"
+        "503":
+          $ref: "#/components/responses/AssistUnavailable"
+
+  /api/assist/must-have:
+    post:
+      tags: [Assist]
+      operationId: suggestMustHave
+      summary: Suggest or improve a must-have requirement
+      description: "**Paid.** Uses `draft`, `index` (which must-have, 0-based, required) and `hint`."
+      requestBody:
+        $ref: "#/components/requestBodies/AssistRequest"
+      responses:
+        "200":
+          description: A requirement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequirementSuggestion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "502":
+          $ref: "#/components/responses/AssistFailed"
+        "503":
+          $ref: "#/components/responses/AssistUnavailable"
+
+  /api/assist/skill:
+    post:
+      tags: [Assist]
+      operationId: suggestSkill
+      summary: Suggest a whole new skill
+      description: |
+        **Paid.** Uses `draft`, `hint` (a description of the skill) and `count` (how many levels, 5 when left
+        out). `index` is not used.
+      requestBody:
+        $ref: "#/components/requestBodies/AssistRequest"
+      responses:
+        "200":
+          description: An id, question, levels and weight.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillSuggestion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "502":
+          $ref: "#/components/responses/AssistFailed"
+        "503":
+          $ref: "#/components/responses/AssistUnavailable"
+
+components:
+  parameters:
+    JobIdPath:
+      name: id
+      in: path
+      required: true
+      description: Job id (the spec's file name without `.yaml`).
+      schema:
+        $ref: "#/components/schemas/JobId"
+    # The screening paths name the same thing {jobId}; a parameter's name must match its path template.
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      description: Job id (the spec's file name without `.yaml`).
+      schema:
+        $ref: "#/components/schemas/JobId"
+    FolderPath:
+      name: folder
+      in: path
+      required: true
+      description: A folder directly under `resumes/`, for example `senior_backend_engineer_candidates`.
+      schema:
+        type: string
+    FileName:
+      name: fileName
+      in: path
+      required: true
+      description: A resume's file name with its extension, for example `candidate_a.txt`.
+      schema:
+        type: string
+    Redacted:
+      name: redacted
+      in: query
+      description: |
+        When true (the default), emails, phone numbers and GitHub/LinkedIn links are replaced as the model would
+        see them. Send `false` to see the original text with contact details.
+      schema:
+        type: boolean
+        default: true
+    Format:
+      name: format
+      in: query
+      description: |
+        `csv` returns one row per candidate with every raw probability and confidence. Any other value, or none,
+        returns JSON. Also accepted as a form field.
+      schema:
+        type: string
+        enum: [json, csv]
+        default: json
+
+  requestBodies:
+    AssistRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AssistRequest"
+
+  responses:
+    ScreeningResult:
+      description: The ranked candidates, as JSON or CSV.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ScreeningReport"
+          example:
+            jobId: senior_backend_engineer
+            title: Senior Backend Engineer
+            candidates:
+              - rank: 7
+                name: candidate_i
+                status: review
+                composite: 0.43925
+                reasons:
+                  - "unclear: Backend services (0.38)"
+                mustHaves:
+                  python_professional: 0.98
+                  backend_services: 0.38
+                scores:
+                  python_depth: 0.595
+                  distributed_systems: 0.265
+                  data_stores: 0.2966666666666667
+                  technical_leadership: 0.25
+                  domain_relevance: 1.0
+                confidences:
+                  python_depth: 0.68
+                  distributed_systems: 0.57
+                  data_stores: 0.5
+                  technical_leadership: 0.99
+                  domain_relevance: 1.0
+        text/csv:
+          schema:
+            type: string
+            description: |
+              Header: `rank,candidate,status,composite,reasons`, then `must_<id>` per must-have, then one column
+              per skill id, then `<skill id>_confidence` per skill. Numbers have three decimals; a question the
+              model declined is a blank cell. Lines end with CRLF.
+      headers:
+        Content-Disposition:
+          description: For CSV, `attachment; filename="<jobId>.csv"`.
+          schema:
+            type: string
+
+    PreviewResult:
+      description: What would be sent to the model.
+      headers:
+        X-Answer-Cached:
+          description: "`true` when screening this resume would be answered from the cache (no model call)."
+          schema:
+            type: string
+            enum: ["true", "false"]
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Preview"
+
+    InvalidSpec:
+      description: The spec breaks one or more rules. Every problem is listed in `errors`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/SpecProblem"
+          example:
+            title: Bad Request
+            status: 400
+            detail: "Invalid job spec 'bad id': title is required; at least one skill is required"
+            instance: /api/jobs
+            errors:
+              - title is required
+              - at least one skill is required
+
+    BadRequest:
+      description: |
+        The request cannot be acted on: an unsupported or unreadable resume, a folder outside `resumes/`, a
+        folder with no resumes, or a missing or out-of-range argument.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            title: Bad Request
+            status: 400
+            detail: "No [md, pdf, txt] resumes found in ''"
+            instance: /api/screenings/senior_backend_engineer/folder
+
+    JobNotFound:
+      description: No job spec has this id.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            title: Not Found
+            status: 404
+            detail: No job spec with id 'nope'
+            instance: /api/jobs/nope/reload
+
+    ModelFailed:
+      description: |
+        The model's API failed after retries (429, 5xx and connection errors are retried with backoff), or its
+        answer could not be used. A missing or non-numeric probability, score or confidence counts as a failure,
+        never as 0.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/UpstreamProblem"
+
+    MissingKey:
+      description: The active provider's API key is not set. `detail` names the variable.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            title: Service Unavailable
+            status: 503
+            detail: OPENAI_API_KEY is not set; screening is unavailable (job listing and preview still work)
+            instance: /api/screenings/senior_backend_engineer/folder
+
+    AssistFailed:
+      description: Claude failed, or its answer broke the spec rules even after one retry.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+    AssistUnavailable:
+      description: "`ANTHROPIC_API_KEY` is not set."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            title: Service Unavailable
+            status: 503
+            detail: ANTHROPIC_API_KEY is not set; spec suggestions are unavailable (the editor still works)
+            instance: /api/assist/summary
+
+  schemas:
+    JobId:
+      type: string
+      pattern: "^[A-Za-z0-9_-]+$"
+      examples: [senior_backend_engineer]
+
+    Provider:
+      type: string
+      enum: [typesafe, openai]
+      description: "`typesafe` is Jev (System One API). `openai` is `gpt-6-luna` (Decisions API)."
+
+    MustHave:
+      type: object
+      description: |
+        Becomes one yes/no question (a Noul with id `must_<id>`): does the resume show evidence of this
+        requirement?
+      required: [id, requirement]
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z0-9_]+$"
+          description: Lowercase letters, digits and `_`; unique among the must-haves.
+        requirement:
+          type: string
+
+    Skill:
+      type: object
+      description: Becomes one rating question (a Score with id `skill_<id>`).
+      required: [id, weight, question, levels]
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z0-9_]+$"
+          description: Lowercase letters, digits and `_`; unique among the skills.
+        weight:
+          type: number
+          exclusiveMinimum: 0
+          description: Relative weight in the composite. Weights are normalized by their sum.
+        question:
+          type: string
+          description: |
+            Must stand on its own, because question ids are never sent to the model. Name the data it needs
+            with a backticked path such as `` `resume` `` or `` `job.summary` ``.
+        levels:
+          type: array
+          minItems: 2
+          maxItems: 10
+          items:
+            type: string
+          description: Descriptions from the least to the most. Each describes a concrete situation on its own.
+
+    Thresholds:
+      type: object
+      description: Applied in code, so changing them re-ranks from cached answers without model calls.
+      required: [mustHavePass, mustHaveFail, minConfidence]
+      properties:
+        mustHavePass:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: A must-have at or above this is met.
+        mustHaveFail:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: |
+            A must-have below this is not shown, and the candidate is `missing`. Between `mustHaveFail` and
+            `mustHavePass` the candidate is `review`. Must be at most `mustHavePass`.
+        minConfidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: A skill weighted 0.2 or more with confidence below this sends the candidate to `review`.
+
+    JobSpec:
+      type: object
+      description: A role to screen for. Everything the model assesses comes from here.
+      required: [id, title, targetLevel, summary, mustHaves, skills, thresholds]
+      properties:
+        id:
+          $ref: "#/components/schemas/JobId"
+        title:
+          type: string
+        targetLevel:
+          type: string
+          description: The seniority the role is hired at, for example `Vice President`. Sent to the model as context.
+        summary:
+          type: string
+          description: What the role is. Sent to the model with every resume.
+        mustHaves:
+          type: array
+          description: May be empty.
+          items:
+            $ref: "#/components/schemas/MustHave"
+        skills:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Skill"
+        thresholds:
+          $ref: "#/components/schemas/Thresholds"
+
+    VersionedJobSpec:
+      description: A job spec with the version of its file, a SHA-256 of the file's bytes when it was loaded.
+      allOf:
+        - $ref: "#/components/schemas/JobSpec"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              type: string
+              examples: [ae7682a5679035726a77884b6cff1162a14771789e0b88c0c491452c16820b6e]
+
+    UpdateJob:
+      type: object
+      required: [version, spec]
+      properties:
+        version:
+          type: string
+          description: The `version` the editor loaded. A save is refused (409) if the file on disk has changed since.
+        spec:
+          $ref: "#/components/schemas/JobSpec"
+
+    ReloadResult:
+      type: object
+      required: [loaded, removed, errors]
+      properties:
+        loaded:
+          type: array
+          items:
+            type: string
+          description: Ids of the specs re-read from disk.
+        removed:
+          type: array
+          items:
+            type: string
+          description: Ids dropped because their file is gone.
+        errors:
+          type: object
+          description: Problems by job id, for files that are invalid. Their previously loaded version stays.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+    ModelStatus:
+      type: object
+      required: [provider, model, enabled]
+      properties:
+        provider:
+          $ref: "#/components/schemas/Provider"
+        model:
+          type: string
+          examples: [jev-latest, gpt-6-luna]
+        enabled:
+          type: boolean
+          description: False when the provider's API key is not set. Previews still work; screening answers 503.
+
+    Status:
+      type: string
+      enum: [meets, review, missing]
+      description: |
+        `missing`: some must-have is below `mustHaveFail`. Otherwise `review`: some must-have is below
+        `mustHavePass`, or a skill weighted 0.2 or more has confidence below `minConfidence`, or the model
+        declined a question. Otherwise `meets`.
+
+    Probability:
+      type: [number, "null"]
+      minimum: 0
+      maximum: 1
+      description: "`null` when the model declined to answer (OpenAI can refuse). The candidate is then `review`."
+
+    CandidateResult:
+      type: object
+      required: [rank, name, status, composite, reasons, mustHaves, scores, confidences]
+      properties:
+        rank:
+          type: integer
+          minimum: 1
+          description: 1 is best. Ordered by status (`meets`, `review`, `missing`), then by composite, highest first.
+        name:
+          type: string
+          description: The resume's file name without its extension.
+        status:
+          $ref: "#/components/schemas/Status"
+        composite:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: |
+            The weighted average of the normalized skill scores, with each weight divided by the sum of all
+            skill weights. A skill the model declined adds 0 while its weight stays in the sum.
+        reasons:
+          type: array
+          items:
+            type: string
+          description: |
+            Why the status is not `meets`, for example `not shown: Python professional (0.16)`,
+            `unclear: Backend services (0.38)`, `uncertain: Python depth (conf 0.68)` or
+            `declined: Python depth`. Empty for `meets`.
+        mustHaves:
+          type: object
+          description: Probability that each must-have is shown, by must-have id.
+          additionalProperties:
+            $ref: "#/components/schemas/Probability"
+        scores:
+          type: object
+          description: Each skill's score normalized to 0 to 1 (0 is the lowest level, 1 the highest), by skill id.
+          additionalProperties:
+            $ref: "#/components/schemas/Probability"
+        confidences:
+          type: object
+          description: The model's confidence in each skill score, by skill id.
+          additionalProperties:
+            $ref: "#/components/schemas/Probability"
+
+    ScreeningReport:
+      type: object
+      required: [jobId, title, candidates]
+      properties:
+        jobId:
+          $ref: "#/components/schemas/JobId"
+        title:
+          type: string
+        candidates:
+          type: array
+          description: Ranked, best first.
+          items:
+            $ref: "#/components/schemas/CandidateResult"
+
+    FolderPath:
+      type: object
+      properties:
+        path:
+          type: string
+          description: A folder inside `resumes/`. Not searched recursively. Blank means `resumes/` itself, which holds no resumes.
+
+    Source:
+      type: object
+      properties:
+        files:
+          type: array
+          description: Resumes to check. When none are sent, `path` is used.
+          items:
+            type: string
+            format: binary
+        path:
+          type: string
+          description: A folder inside `resumes/`.
+
+    SourceAndName:
+      allOf:
+        - $ref: "#/components/schemas/Source"
+        - type: object
+          properties:
+            name:
+              type: string
+              description: Which resume to preview, without extension. The first one when left out.
+
+    ResumeText:
+      type: object
+      required: [text]
+      properties:
+        name:
+          type: string
+          description: A label for the resume. `resume` when blank.
+        text:
+          type: string
+          description: The resume text. Must not be blank.
+
+    Question:
+      description: |
+        A typed question in TypeSafe's System One wire format, which is also the neutral form the web app
+        shows for either model. Its `type` says which.
+      oneOf:
+        - $ref: "#/components/schemas/NoulQuestion"
+        - $ref: "#/components/schemas/ScoreQuestion"
+      discriminator:
+        propertyName: type
+        mapping:
+          noul: "#/components/schemas/NoulQuestion"
+          score: "#/components/schemas/ScoreQuestion"
+
+    NoulQuestion:
+      type: object
+      description: A yes/no question; the answer is the probability of yes.
+      required: [type, instructions]
+      properties:
+        type:
+          const: noul
+        instructions:
+          description: For a must-have, an object holding the requirement and the fixed question.
+          oneOf:
+            - type: string
+            - type: object
+              properties:
+                requirement:
+                  type: string
+                question:
+                  type: string
+        criteria:
+          type: object
+          description: What a yes and a no mean.
+          required: ["true", "false"]
+          properties:
+            "true":
+              type: string
+            "false":
+              type: string
+
+    ScoreQuestion:
+      type: object
+      description: A rating on ordered levels.
+      required: [type, instructions, criteria]
+      properties:
+        type:
+          const: score
+        instructions:
+          type: string
+        criteria:
+          type: array
+          description: The levels, least to most.
+          items:
+            type: string
+
+    Preview:
+      type: object
+      required: [provider, model, state, questions, wire]
+      properties:
+        provider:
+          $ref: "#/components/schemas/Provider"
+        model:
+          type: string
+        state:
+          type: object
+          description: |
+            The data the questions can refer to. The resume is already redacted. This is the neutral view; the
+            model sees it inside `wire`.
+          required: [job, resume]
+          properties:
+            job:
+              type: object
+              required: [title, target_level, summary]
+              properties:
+                title:
+                  type: string
+                target_level:
+                  type: string
+                summary:
+                  type: string
+            resume:
+              type: string
+        questions:
+          type: object
+          description: The questions by id (`must_<id>`, `skill_<id>`). Ids are for code only and are not sent to the model.
+          additionalProperties:
+            $ref: "#/components/schemas/Question"
+        wire:
+          type: object
+          additionalProperties: true
+          description: |
+            The exact body the active provider would send; its shape depends on the provider.
+
+            - `typesafe`: `{ state, model, questions }`, the body of `POST /v1/systemone`.
+            - `openai`: `{ model, input, questions }`, the body of `POST /v1/decisions`. `questions` is a list
+              sorted by question id, with no names; answers are matched back to ids by position.
+
+    CacheStatus:
+      type: object
+      required: [total, cached]
+      properties:
+        total:
+          type: integer
+          description: How many resumes were checked.
+        cached:
+          type: integer
+          description: How many of them already have a cached answer.
+
+    JobCache:
+      type: object
+      required: [count]
+      properties:
+        count:
+          type: integer
+
+    ClearedCache:
+      type: object
+      required: [removed]
+      properties:
+        removed:
+          type: integer
+
+    ResumeFolder:
+      type: object
+      required: [path, fileCount]
+      properties:
+        path:
+          type: string
+          description: Folder name under `resumes/`. Pass it as `path` or `{folder}`.
+        fileCount:
+          type: integer
+          description: Supported resumes (`.txt`, `.md`, `.pdf`) directly inside it.
+
+    ResumeFormat:
+      type: string
+      enum: [pdf, txt, md]
+
+    ResumeFile:
+      type: object
+      required: [fileName, name, format, size]
+      properties:
+        fileName:
+          type: string
+          description: With extension.
+        name:
+          type: string
+          description: Without extension; the name that results use.
+        format:
+          $ref: "#/components/schemas/ResumeFormat"
+        size:
+          type: integer
+          description: Bytes on disk.
+
+    ResumeContent:
+      type: object
+      required: [fileName, name, format, text]
+      properties:
+        fileName:
+          type: string
+        name:
+          type: string
+        format:
+          $ref: "#/components/schemas/ResumeFormat"
+        text:
+          type: string
+
+    AssistStatus:
+      type: object
+      required: [enabled, model]
+      properties:
+        enabled:
+          type: boolean
+        model:
+          type: string
+          description: The Claude model that writes suggestions.
+
+    AssistRequest:
+      type: object
+      required: [draft]
+      description: Which fields each endpoint reads is listed on the endpoint.
+      properties:
+        draft:
+          $ref: "#/components/schemas/JobSpec"
+        index:
+          type: integer
+          minimum: 0
+          description: Which skill or must-have, 0-based. Not used for a new skill or the summary.
+        hint:
+          type: string
+          description: Optional guidance. For a new skill or the summary, the description.
+        count:
+          type: integer
+          minimum: 2
+          maximum: 10
+          default: 5
+          description: How many levels to write.
+
+    Warnings:
+      type: array
+      description: |
+        Advice that comes with a suggestion, such as a question that does not name `resume`, or a suggestion
+        that repeats the current text. The spec is valid without acting on them.
+      items:
+        type: string
+
+    SummarySuggestion:
+      type: object
+      required: [summary, warnings]
+      properties:
+        summary:
+          type: string
+        warnings:
+          $ref: "#/components/schemas/Warnings"
+
+    QuestionSuggestion:
+      type: object
+      required: [question, warnings]
+      properties:
+        question:
+          type: string
+        warnings:
+          $ref: "#/components/schemas/Warnings"
+
+    LevelsSuggestion:
+      type: object
+      required: [levels, warnings]
+      properties:
+        levels:
+          type: array
+          items:
+            type: string
+        warnings:
+          $ref: "#/components/schemas/Warnings"
+
+    RequirementSuggestion:
+      type: object
+      required: [requirement, warnings]
+      properties:
+        requirement:
+          type: string
+        warnings:
+          $ref: "#/components/schemas/Warnings"
+
+    SkillSuggestion:
+      type: object
+      required: [id, question, levels, weight, warnings]
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z0-9_]+$"
+        question:
+          type: string
+        levels:
+          type: array
+          items:
+            type: string
+        weight:
+          type: number
+        warnings:
+          $ref: "#/components/schemas/Warnings"
+
+    Problem:
+      type: object
+      description: An RFC 9457 problem detail.
+      required: [title, status, detail]
+      properties:
+        title:
+          type: string
+          description: The HTTP reason phrase.
+        status:
+          type: integer
+        detail:
+          type: string
+          description: What went wrong, in words meant for the person using the app.
+        instance:
+          type: string
+          description: The request path.
+
+    SpecProblem:
+      description: A problem with a job spec.
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: array
+              items:
+                type: string
+              description: Every problem found, so an editor can show them all at once.
+
+    UpstreamProblem:
+      description: A problem with the model's API.
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            upstreamStatus:
+              type: integer
+              description: The HTTP status the model's API answered, when there was one.
