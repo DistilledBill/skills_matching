@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume screening API</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
+<style>
+  body { margin: 0; }
+  #notice {
+    display: none; max-width: 52rem; margin: 2rem auto; padding: 1rem 1.25rem;
+    font: 15px/1.5 system-ui, sans-serif; border-left: 6px solid #d97706; background: #fffbeb; color: #1f2937;
+  }
+  #notice code, #notice pre { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  #notice pre { background: #fef3c7; padding: .6rem .8rem; overflow-x: auto; }
+</style>
+</head>
+<body>
+<div id="notice"></div>
+<div id="swagger-ui"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+<script>
+  // Swagger UI loads openapi.yaml with fetch(), and browsers block that for file:// pages.
+  // Serve this folder instead:  python3 -m http.server 8001 --directory docs/api
+  function explain(message) {
+    const notice = document.getElementById('notice');
+    notice.style.display = 'block';
+    notice.innerHTML = '<strong>Could not load openapi.yaml.</strong> ' + message +
+      '<p>Serve this folder, then open <code>http://localhost:8001/</code>:</p>' +
+      '<pre>python3 -m http.server 8001 --directory docs/api</pre>' +
+      '<p>The spec itself is plain YAML (<code>openapi.yaml</code>) and can also be pasted into ' +
+      'any OpenAPI viewer.</p>';
+  }
+
+  fetch('openapi.yaml').then(function (response) {
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    if (typeof SwaggerUIBundle === 'undefined') throw new Error('Swagger UI did not load from the CDN (offline?)');
+    SwaggerUIBundle({
+      url: 'openapi.yaml',
+      dom_id: '#swagger-ui',
+      deepLinking: true,
+      docExpansion: 'list',
+      tryItOutEnabled: false
+    });
+  }).catch(function (error) {
+    explain(error.message + '.');
+  });
+</script>
+</body>
+</html>
